@@ -1,0 +1,22 @@
+# Secrets & env
+.env
+.env.*
+!.env.example
+*.pem
+# Données runtime
+data/qdrant/
+data/mcp/*.db
+data/images/
+backend/data/qdrant/
+backend/data/mcp/*.db
+backend/data/images/
+backend/data/corpus/
+*.pdf
+!CONCEPTS.pdf
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+.streamlit/secrets.toml

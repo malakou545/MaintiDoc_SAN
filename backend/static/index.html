@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>MaintiDoc — Documentation médicale</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; }
+  textarea, input[type=text] { width: 100%; padding: .5rem; margin: .3rem 0; }
+  button { padding: .5rem 1rem; cursor: pointer; }
+  .card { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+  .muted { color: #666; font-size: .85rem; }
+  table { border-collapse: collapse; width: 100%; font-size: .85rem; }
+  td, th { border: 1px solid #ddd; padding: .3rem .5rem; text-align: left; }
+  .ok { color: green; } .warn { color: #b45309; } .err { color: #b91c1c; }
+  pre { background: #f6f6f6; padding: .7rem; overflow-x: auto; }
+</style>
+</head>
+<body>
+<h1>MaintiDoc · Assistant documentaire médical</h1>
+<p class="muted">RAG multimodal : Qdrant · 3 branches (dense texte, CLIP, TF-IDF) · RRF · reranker · LangGraph · MCP (historique, tickets, approbation). Informatif uniquement — ne remplace pas l'avis d'un professionnel de santé.</p>
+
+<div class="card">
+  <h3>1. Indexer un manuel PDF</h3>
+  <input type="file" id="pdf" accept=".pdf">
+  <button onclick="upload()">Indexer</button>
+  <span id="upstat" class="muted"></span>
+</div>
+
+<div class="card">
+  <h3>2. Question documentaire</h3>
+  <textarea id="q" rows="2">Quelles sont les contre-indications du médicament décrit dans la notice ?</textarea>
+  <input type="text" id="vq" placeholder="Requête visuelle CLIP (anglais conseillé)">
+  <button onclick="ask()">Demander</button>
+</div>
+
+<div class="card">
+  <h3>3. Historique & tickets (MCP)</h3>
+  <button onclick="loadHistory()">Historique</button>
+  <button onclick="loadTickets()">Tickets</button>
+  <button onclick="loadApprovals()">Approbations</button>
+  <pre id="mcpout" class="muted">—</pre>
+</div>
+
+<div id="out"></div>
+
+<script>
+async function upload() {
+  const f = document.getElementById('pdf').files[0];
+  if (!f) return alert('Choisissez un PDF');
+  const fd = new FormData(); fd.append('file', f);
+  document.getElementById('upstat').textContent = ' indexation…';
+  const r = await fetch('/api/documents', {method:'POST', body: fd});
+  const j = await r.json();
+  document.getElementById('upstat').innerHTML = r.ok
+    ? ' <span class="ok">OK — ' + JSON.stringify(j) + '</span>'
+    : ' <span class="err">' + JSON.stringify(j) + '</span>';
+}
+
+async function mcpGet(url) {
+  const r = await fetch(url);
+  const j = await r.json();
+  return JSON.stringify(j, null, 2);
+}
+async function loadHistory() { document.getElementById('mcpout').textContent = '…';
+  document.getElementById('mcpout').textContent = await mcpGet('/api/history?limit=20'); }
+async function loadTickets() { document.getElementById('mcpout').textContent = '…';
+  document.getElementById('mcpout').textContent = await mcpGet('/api/tickets?limit=20'); }
+async function loadApprovals() { document.getElementById('mcpout').textContent = '…';
+  document.getElementById('mcpout').textContent = await mcpGet('/api/approvals?limit=20'); }
+
+async function ask() {
+  const out = document.getElementById('out');
+  out.innerHTML = '<div class="card">Traitement…</div>';
+  const r = await fetch('/api/query', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({question: document.getElementById('q').value,
+                          visual_query: document.getElementById('vq').value || null})});
+  const j = await r.json();
+  if (!r.ok) { out.innerHTML = '<div class="card err">' + JSON.stringify(j) + '</div>'; return; }
+  const a = j.answer || {};
+  let html = '<div class="card"><h3>Réponse</h3><p>' + (a.answer||'') + '</p>';
+  html += '<p class="muted">statut: ' + (j.status||a.status||'') +
+          (j.approval_id ? ' · approbation: ' + j.approval_id : '') +
+          (j.ticket_id ? ' · ticket: ' + j.ticket_id : '') + '</p>';
+  if (a.citations_verified) {
+    html += '<h4>Citations</h4><ul>' + a.citations_verified.map(c =>
+      '<li class="' + (c.verified?'ok':'err') + '">' + JSON.stringify(c.citation) +
+      (c.verified?' ✓':' ✗ non vérifiable') + '</li>').join('') + '</ul>';
+  }
+  if (a.uncertainties) html += '<h4>Incertitudes</h4><ul>' +
+    a.uncertainties.map(u=>'<li class="warn">'+u+'</li>').join('') + '</ul>';
+  if (j.pages && j.pages.length) {
+    html += '<h4>Pages (RRF)</h4><table><tr><th>page</th><th>rrf</th><th>branches</th></tr>' +
+      j.pages.map(p=>'<tr><td>'+p.page+'</td><td>'+p.rrf.toFixed(4)+'</td><td>'+
+      p.sources.join(', ')+'</td></tr>').join('') + '</table>';
+  }
+  html += '</div>';
+  out.innerHTML = html;
+}
+</script>
+</body>
+</html>
