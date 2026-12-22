@@ -16,6 +16,10 @@ class Settings(BaseSettings):
 
     ollama_host: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3.8:27b"
+    # Durée de maintien du modèle en mémoire Ollama (évite le rechargement à chaque appel)
+    ollama_keep_alive: str = "30m"
+    # Préchargement des modèles HF (BGE-M3, CLIP, reranker) au démarrage de l'API
+    preload_models: bool = True
 
     # Qdrant en mode local (fichiers, sans serveur)
     qdrant_path: str = "./data/qdrant"
@@ -32,6 +36,12 @@ class Settings(BaseSettings):
     top_pages: int = 3
     chunk_size: int = 900
 
+    # Sécurité : AUTH_USERS = JSON {"<token>": {"user": "...", "role": "admin|tech|viewer"}}
+    # DOC_ACL = JSON {"<glob document>": ["admin","tech","viewer"]} (défaut : tout le monde)
+    auth_users: str = ""
+    doc_acl: str = "{}"
+    security_log: str = "./data/logs/security.log"
+
     @property
     def qdrant_abs_path(self) -> Path:
         p = Path(self.qdrant_path)
@@ -40,6 +50,11 @@ class Settings(BaseSettings):
     @property
     def mcp_data_abs(self) -> Path:
         p = Path(self.mcp_data_dir)
+        return p if p.is_absolute() else BACKEND_DIR / p
+
+    @property
+    def security_log_abs(self) -> Path:
+        p = Path(self.security_log)
         return p if p.is_absolute() else BACKEND_DIR / p
 
 

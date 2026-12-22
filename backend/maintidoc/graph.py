@@ -12,7 +12,7 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, StateGraph
 from langgraph.types import Command, interrupt
 
-from . import generation, retrieval
+from . import generation, retrieval, security
 from .config import get_settings
 from .mcp_runtime import call_tool
 
@@ -21,6 +21,7 @@ class AgentState(TypedDict, total=False):
     question: str
     visual_query: str
     user: str
+    role: str
     document: str
     retrieval: dict
     evidence: list
@@ -55,6 +56,7 @@ def node_retrieve(state: AgentState) -> dict:
         visual_query=state.get('visual_query'),
         document=state.get('document') or None,
         top_pages=top_pages,
+        role=state.get('role', 'admin'),
     )
     image_hits = result['branches'].get('dense_image', [])
     return {'retrieval': result, 'image_hits': image_hits, 'attempts': attempts}
@@ -143,16 +145,26 @@ def node_approval_decision(state: AgentState) -> dict:
     })
     approved = (bool(decision.get('approved')) if isinstance(decision, dict)
                 else bool(decision))
+    approver = (decision.get('approver') if isinstance(decision, dict)
+                else None) or state.get('user', 'anonymous')
     if not str(aid).startswith('error'):
         try:
             call_tool('approval', 'resolve_approval',
-                      {'approval_id': aid, 'approved': approved})
+                      {'approval_id': aid, 'approved': approved,
+                       'approver': approver})
         except Exception:
             pass
     return {'approved': approved}
 
 
 def node_ticket(state: AgentState) -> dict:
+    """Garde RBAC : le rôle viewer ne peut jamais créer de ticket, même si
+    le graphe a été approuvé (défense en profondeur)."""
+    if state.get('role') == 'viewer':
+        security.audit('ticket_denied_role', user=state.get('user', '-'),
+                       detail=state.get('question', '')[:120])
+        return {'ticket_id': 'error: role viewer ne peut pas créer de ticket',
+                'status': 'denied'}
     try:
         refs = json.dumps([f"{p.get('document', '')}#p{p['page']}"
                            for p in state['retrieval'].get('pages', [])])
@@ -234,11 +246,24 @@ def _serialize(final: dict) -> dict:
 
 
 def run(question: str, visual_query: str | None = None,
-        user: str = 'anonymous', document: str | None = None) -> dict:
+        user: str = 'anonymous', role: str = 'admin',
+        document: str | None = None) -> dict:
     """Exécecute le graphe. Si une action à impact est détectée, le graphe
     s'interrompt : retourne status='pending_approval' + thread_id à reprendre
-    via resume()."""
+    via resume(). Refuse les questions avec injection évidente."""
     global _graph
+    # Garde-fou injection sur la question avant tout traitement
+    hits = security.detect_injection(question)
+    if hits:
+        security.audit('injection_blocked', user=user,
+                       detail=f'{len(hits)} motif(s): {question[:120]}')
+        return {'status': 'refused',
+                'answer': {'status': 'refused',
+                           'answer': 'Demande refusée : elle contient des instructions suspectes.',
+                           'citations': [], 'uncertainties': ['Injection détectée.']},
+                'pages': [], 'retrieved_pages': [], 'branches': {},
+                'evidence': [], 'approval_id': None, 'ticket_id': None,
+                'attempts': 0}
     if _graph is None:
         _graph = build_graph()
     thread_id = uuid.uuid4().hex
@@ -247,6 +272,7 @@ def run(question: str, visual_query: str | None = None,
         'question': question,
         'visual_query': visual_query or question,
         'user': user,
+        'role': role,
         'document': document or '',
     }, cfg)
     interrupts = final.get('__interrupt__') or []
@@ -262,17 +288,19 @@ def run(question: str, visual_query: str | None = None,
 
 
 def resume(approved: bool, thread_id: str | None = None,
-           approval_id: str | None = None) -> dict:
-    """Reprend un graphe interrompu. Le ticket n'est créé que si approved=True
-    (décision prise côté backend via cette fonction)."""
+           approval_id: str | None = None,
+           approver: str = 'anonymous') -> dict:
+    """Reprend un graphe interrompu. Le ticket n'est créé que si approved=True.
+    `approver` doit être l'identité authentifiée (jamais un champ client)."""
     global _graph
     if _graph is None:
         _graph = build_graph()
     tid = thread_id or _threads.get(approval_id or '')
     if not tid:
         raise KeyError(f'aucune approbation en attente pour {approval_id or thread_id}')
-    final = _graph.invoke(Command(resume={'approved': bool(approved)}),
-                          {'configurable': {'thread_id': tid}})
+    final = _graph.invoke(
+        Command(resume={'approved': bool(approved), 'approver': approver}),
+        {'configurable': {'thread_id': tid}})
     out = _serialize(final)
     for aid, mapped in list(_threads.items()):
         if mapped == tid:

@@ -83,7 +83,7 @@ def _ollama_chat_with_images(question: str, evidence: list[dict],
         messages=[{'role': 'system', 'content': INSTRUCTIONS}, message],
         format='json',
         options={'num_ctx': 4096, 'num_predict': 700, 'temperature': 0},
-        keep_alive='0s')
+        keep_alive=s.ollama_keep_alive)
     return result.message.content
 
 

@@ -2,20 +2,53 @@
 from __future__ import annotations
 
 import json
+import threading
+from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from .. import graph
+from .. import graph, security
 from ..config import get_settings
 from ..ingest import index_document, parse_pdf
 from ..mcp_runtime import call_tool
 
-app = FastAPI(title="MaintiDoc API", version="2.0.0")
+def _preload_models():
+    """Charge les modèles HF une seule fois au démarrage (évite les ~200 s
+    de cold start à la première requête). Échec non bloquant."""
+    try:
+        from .. import images, langchain_layer, retrieval
+        langchain_layer.text_embeddings()   # BGE-M3
+        images.clip_model()                 # CLIP
+        retrieval.reranker()                # cross-encoder multilingue
+        print("[maintidoc] modèles HF préchargés")
+    except Exception as ex:
+        print(f"[maintidoc] préchargement modèles échoué : {ex}")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if get_settings().preload_models:
+        threading.Thread(target=_preload_models, daemon=True).start()
+    yield
+
+
+app = FastAPI(title="MaintiDoc API", version="2.1.0", lifespan=lifespan)
 STATIC = Path(__file__).resolve().parents[2] / "static"
+
+
+def get_identity(authorization: str | None = Header(default=None)) -> dict:
+    """Authentification Bearer token → {'user','role'}. 401 si invalide."""
+    token = None
+    if authorization and authorization.lower().startswith("bearer "):
+        token = authorization[7:].strip()
+    ident = security.authenticate(token)
+    if not ident:
+        raise HTTPException(401, "Authentification requise")
+    return ident
 
 
 class QueryRequest(BaseModel):
@@ -37,8 +70,14 @@ def index():
 
 
 @app.post("/api/documents")
-async def upload_document(file: UploadFile = File(...)):
-    """Upload un PDF : parse, OCR, embeddings BGE-M3/CLIP, upsert Qdrant."""
+async def upload_document(file: UploadFile = File(...),
+                          identity: dict = Depends(get_identity)):
+    """Upload un PDF : parse, OCR, embeddings BGE-M3/CLIP, upsert Qdrant.
+    Réservé aux rôles admin/tech."""
+    if identity["role"] not in ("admin", "tech"):
+        security.audit("access_denied", user=identity["user"],
+                       detail="upload document")
+        raise HTTPException(403, "Rôle insuffisant pour indexer un document")
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(400, "Un fichier PDF est requis")
     data = await file.read()
@@ -50,15 +89,22 @@ async def upload_document(file: UploadFile = File(...)):
 
 
 @app.post("/api/documents/purge")
-def purge(document: str = Form(...), revision: str = Form("")):
-    """Supprime un document (toutes révisions ou une seule) des collections."""
+def purge(document: str = Form(...), revision: str = Form(""),
+          identity: dict = Depends(get_identity)):
+    """Supprime un document (toutes révisions ou une seule) des collections.
+    Réservé aux rôles admin/tech."""
+    if identity["role"] not in ("admin", "tech"):
+        security.audit("access_denied", user=identity["user"],
+                       detail="purge document")
+        raise HTTPException(403, "Rôle insuffisant pour purger un document")
     from ..ingest import purge_document
     purge_document(document, revision or None)
     return {"purged": document, "revision": revision or "all"}
 
 
 @app.post("/api/parse")
-async def parse_only(file: UploadFile = File(...)):
+async def parse_only(file: UploadFile = File(...),
+                     identity: dict = Depends(get_identity)):
     """Parse un PDF sans indexer (aperçu inventaire)."""
     data = await file.read()
     texts, tables, images = parse_pdf(data, file.filename or "upload.pdf")
@@ -69,25 +115,33 @@ async def parse_only(file: UploadFile = File(...)):
 
 
 @app.post("/api/query")
-def query(req: QueryRequest):
+def query(req: QueryRequest, identity: dict = Depends(get_identity)):
     """Exécute le graphe LangGraph : retrieval 3 branches → RRF → rerank →
-    génération Ollama → approbation/ticket MCP → historique."""
+    génération Ollama → approbation/ticket MCP → historique.
+    L'identité vient du token, jamais du champ `user` du corps."""
     if not req.question.strip():
         raise HTTPException(400, "question requise")
     try:
-        return graph.run(req.question, req.visual_query, req.user, req.document)
+        return graph.run(req.question, req.visual_query,
+                         user=identity["user"], role=identity["role"],
+                         document=req.document)
     except Exception as ex:
         raise HTTPException(500, f"Erreur agent : {type(ex).__name__}: {ex}")
 
 
 @app.post("/api/query/resume")
-def resume_query(req: ResumeRequest):
-    """Reprend un graphe interrompu (approbation humaine). Le ticket n'est
-    créé que si approved=true — décision contrôlée côté backend."""
+def resume_query(req: ResumeRequest, identity: dict = Depends(get_identity)):
+    """Reprend un graphe interrompu. Le ticket n'est créé que si approved=true.
+    L'approbateur = utilisateur authentifié (admin/tech), jamais le client."""
+    if identity["role"] not in security.APPROVER_ROLES:
+        security.audit("access_denied", user=identity["user"],
+                       detail="resume approval (role viewer)")
+        raise HTTPException(403, "Rôle insuffisant pour approuver")
     if not req.thread_id and not req.approval_id:
         raise HTTPException(400, "thread_id ou approval_id requis")
     try:
-        return graph.resume(req.approved, req.thread_id, req.approval_id)
+        return graph.resume(req.approved, req.thread_id, req.approval_id,
+                            approver=identity["user"])
     except KeyError as ex:
         raise HTTPException(404, str(ex))
     except Exception as ex:
@@ -96,12 +150,13 @@ def resume_query(req: ResumeRequest):
 
 @app.get("/api/retrieve")
 def retrieve_only(q: str, visual_query: str = "", document: str = "",
-                  top_pages: int = 3):
+                  top_pages: int = 3, identity: dict = Depends(get_identity)):
     """Test du retrieval seul (3 branches + RRF + reranker), sans génération."""
     from .. import retrieval
     try:
         r = retrieval.retrieve(q, visual_query or None,
-                               document or None, top_pages)
+                               document or None, top_pages,
+                               role=identity["role"])
         return {'rrf': r['rrf'], 'pages': r['pages'],
                 'branches': {k: v[:3] for k, v in r['branches'].items()}}
     except Exception as ex:
@@ -109,7 +164,7 @@ def retrieve_only(q: str, visual_query: str = "", document: str = "",
 
 
 @app.get("/api/stats")
-def stats():
+def stats(identity: dict = Depends(get_identity)):
     """Inventaire des collections Qdrant."""
     try:
         from ..langchain_layer import qdrant_client
@@ -127,37 +182,41 @@ def stats():
 
 
 @app.get("/api/history")
-def history(user: str = "", limit: int = 20):
+def history(user: str = "", limit: int = 20,
+            identity: dict = Depends(get_identity)):
     return {"history": call_tool("history", "list_history",
                                  {"user": user, "limit": limit})}
 
 
 @app.get("/api/tickets")
-def tickets(user: str = "", limit: int = 20):
+def tickets(user: str = "", limit: int = 20,
+            identity: dict = Depends(get_identity)):
     return {"tickets": call_tool("tickets", "list_tickets",
                                  {"user": user, "limit": limit})}
 
 
 @app.get("/api/tickets/open")
-def open_tickets(equipment_id: str = "", user: str = "", limit: int = 20):
+def open_tickets(equipment_id: str = "", user: str = "", limit: int = 20,
+                 identity: dict = Depends(get_identity)):
     return {"tickets": call_tool("tickets", "get_open_tickets",
                                  {"equipment_id": equipment_id,
                                   "user": user, "limit": limit})}
 
 
 @app.get("/api/equipment")
-def equipment():
+def equipment(identity: dict = Depends(get_identity)):
     return {"equipment": call_tool("history", "list_equipment", {})}
 
 
 @app.get("/api/equipment/{equipment_id}/history")
-def equipment_history(equipment_id: str):
+def equipment_history(equipment_id: str,
+                      identity: dict = Depends(get_identity)):
     return {"history": call_tool("history", "get_equipment_history",
                                  {"equipment_id": equipment_id})}
 
 
 @app.get("/api/approvals")
-def approvals(limit: int = 20):
+def approvals(limit: int = 20, identity: dict = Depends(get_identity)):
     return {"approvals": call_tool("approval", "list_approvals", {"limit": limit})}
 
 

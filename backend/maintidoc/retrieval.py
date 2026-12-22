@@ -145,8 +145,11 @@ def page_texts(document: str | None = None) -> dict:
 
 
 def retrieve(query: str, visual_query: str | None = None,
-             document: str | None = None, top_pages: int | None = None) -> dict:
-    """Point d'entrée retrieval : 3 branches → RRF → reranker."""
+             document: str | None = None, top_pages: int | None = None,
+             role: str = "admin") -> dict:
+    """Point d'entrée retrieval : 3 branches → RRF → reranker.
+    Les hits sont filtrés par ACL documentaire (RBAC) avant fusion."""
+    from . import security
     s = get_settings()
     vq = visual_query or query
     branches = {
@@ -154,6 +157,9 @@ def retrieve(query: str, visual_query: str | None = None,
         'dense_image': branch_image(vq),
         'lexical': branch_lexical(query, document=document),
     }
+    # Contrôle d'accès : filtrage dès la recherche, avant fusion/génération
+    for name, hits in branches.items():
+        branches[name] = security.filter_hits(hits, role)
     fused = fuse_rrf(branches)
     candidates = fused[: max((top_pages or s.top_pages) * 3, 6)]
     texts = page_texts(document)

@@ -47,11 +47,13 @@ def _db() -> sqlite3.Connection:
             user TEXT, description TEXT, page_refs TEXT, status TEXT
         );
     """)
-    # Migration douce : clé d'idempotence sur les tickets
-    try:
-        conn.execute("ALTER TABLE tickets ADD COLUMN idempotency_key TEXT")
-    except sqlite3.OperationalError:
-        pass
+    # Migrations douces
+    for ddl in ("ALTER TABLE tickets ADD COLUMN idempotency_key TEXT",
+                "ALTER TABLE approvals ADD COLUMN approver TEXT"):
+        try:
+            conn.execute(ddl)
+        except sqlite3.OperationalError:
+            pass
     conn.execute(
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_tickets_idem "
         "ON tickets(idempotency_key) WHERE idempotency_key IS NOT NULL")
@@ -283,11 +285,15 @@ def list_approvals(limit: int = 20) -> str:
 
 
 @approval_server.tool()
-def resolve_approval(approval_id: str, approved: bool) -> str:
-    """Accorde ou refuse une approbation (action humaine simulée)."""
+def resolve_approval(approval_id: str, approved: bool,
+                     approver: str = "") -> str:
+    """Accorde ou refuse une approbation. `approver` = identité authentifiée
+    de l'approbateur (transmise par le backend, jamais par le client)."""
     status = "approved" if approved else "rejected"
     with DB_LOCK, _db() as conn:
         cur = conn.execute(
-            "UPDATE approvals SET status=?, decided_at=? WHERE id=? AND status='pending'",
-            (status, _now(), approval_id))
-    return f"approbation {approval_id} → {status}" if cur.rowcount else "approbation introuvable ou déjà traitée"
+            "UPDATE approvals SET status=?, decided_at=?, approver=? "
+            "WHERE id=? AND status='pending'",
+            (status, _now(), approver, approval_id))
+    return f"approbation {approval_id} → {status} par {approver}" if cur.rowcount \
+        else "approbation introuvable ou déjà traitée"
