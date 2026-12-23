@@ -22,19 +22,23 @@ Mentionner : FastAPI unique, clients = interface web / Telegram.
 - **Validation humaine** : interrupt LangGraph — 0 ticket sans approbation (tests).
 - Sécurité : auth, RBAC, ACL documentaire, anti-injection, audit log — 29/29 tests.
 - Démo live : 4 scénarios (`demo_check.py`).
+- **Photo utilisateur** : `/api/query` accepte une image (PNG/JPEG/WebP ≤ 4 Mo, type vérifié) envoyée au VLM — prouvé : plaque fictive « 12V DC / SN DEMO-0042 » lue depuis l'image, absente du corpus. Upload Streamlit + photo Telegram.
+- **OCR** : Tesseract fra+eng sur les PDF scannés — testé sur PDF image-only (texte FR extrait correctement).
+- **Clarification** : si aucune preuve après 2 recherches, le LLM pose une question de précision (nœud `clarify`).
+- **Bot Telegram live** (@SanSageBot) : questions et photos, restreint à un user id, `oui`/`non` pour les approbations.
 
 ## Slide 5 — Évaluation & limites mesurées
-- Tableau : sans reranker / mmarco / v2-m3 (Recall, nDCG, MRR, latence — v2-m3 écarté : 82 s/question sur CPU).
-- Limites honnêtes : corpus fictif, LLM 3B (petit), Qdrant local mono-process, checkpointer en mémoire, éval génération partielle (2/23).
+- Tableau : sans reranker / mmarco / **mmarco fine-tuné (Colab)** / v2-m3 — fine-tuné : R@5=0,907, nDCG=0,790, MRR=0,759, 6,9 s (v2-m3 écarté : 82 s/question sur CPU).
+- Limites honnêtes : corpus fictif, LLM 3B (petit), Qdrant local mono-process, éval génération partielle (2/23).
 
 ## Slide 6 — Choix techniques & compromis
 - Qdrant conservé (PGVector envisagé — à arbitrer avec l'encadrant).
 - Ollama local qwen2.5vl:3b : zéro coût, VLM, mais lent sur CPU → keep_alive + préchargement (÷3 sur la génération).
 - Reranker mmarco multilingue vs v2-m3 : latence CPU décisive.
-- Fine-tuning reranker prévu sur Colab (données prêtes, sans fuite train/test).
+- Fine-tuning reranker **réalisé** sur Colab (T4) : pool d'éval réel sans fuite train/test, modèle exporté et évalué en local.
 
 ## Slide 7 — Déploiement & suite
-- Fait : API FastAPI, interface web, bot Telegram texte (restreint à un user id), checkpointer persistant, tokens hachés, MLflow (4 runs d'éval), `/api/metrics`, Dockerfile + compose (validés, non démarrés).
+- Fait : API FastAPI, interface web, bot Telegram live (texte + photo, restreint à un user id), checkpointer SQLite persistant, tokens hachés SHA-256, MLflow (4 runs d'éval), `/api/metrics`, Dockerfile + compose (validés, non démarrés).
 - Suite : démarrage Docker réel, store MLflow serveur, vocal/vidéo Telegram (whisper/Piper), Streamlit rebranché.
 
 ## Slide 8 — Conclusion

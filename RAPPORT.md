@@ -16,16 +16,18 @@
 | Fine-tuning reranker | **Fait** | Entraîné sur Colab (T4, ST 5.7.0, 2 epochs) : `backend/models/mmarco-ft-final` (non versionné, ~470 Mo). Pool d'éval : avant R@5=0,818/nDCG=0,739/MRR=0,731 → après : voir cellule 7 du notebook. Gain local : nDCG +0,023, MRR +0,033, latence ÷1,6 vs mmarco de base ; Recall@5 −0,012 (dans le bruit, n=43) |
 | Éval génération (partiel) | **Partiel** | 2/23 questions dev traitées avant arrêt : 2 `answered`, kw 0,67/1,0, citations 100 % vérifiées, ~91 s/question. Reprise automatique implémentée (`results_gen_dev.jsonl`) — **le run complet n'a pas été refait** |
 | Injection réelle (vrai LLM) | **Non fait** | Testée au niveau prompt/construction et via ACL ; le run LLM complet a été interrompu pour la démo |
-| Bot Telegram | **Fait (non testé live)** | `telegram_bot.py` : texte seul, restreint à `TELEGRAM_ALLOWED_USER_ID`, appelle `/api/query`, gère `oui`/`non` pour les approbations. **Nécessite un token BotFather pour test réel** |
+| Bot Telegram | **Fait (live)** | `@SanSageBot` : questions et **photos** (getFile → base64 → VLM), ack + édition du message, restreint à `TELEGRAM_ALLOWED_USER_ID`, `oui`/`non` pour les approbations. Question→réponse testée en live ; flux ticket en cours de test |
+| Photo utilisateur | **Fait** | `/api/query` : champ `image` base64, PNG/JPEG/WebP ≤ 4 Mo, type+taille vérifiés (400 sinon), envoyé à qwen2.5vl. **Prouvé** : plaque fictive « OUTPUT 12VDC/300W, SN DEMO-0042-REVOKE » lue depuis l'image — absente du corpus et de la question. Upload Streamlit (`streamlit_app.py`) + photo Telegram |
+| OCR | **Fait** | Tesseract 5.4 + `fra`/`eng` (`data/tessdata`) : `ocr_image` sur images de PDF ; **testé sur PDF scanné image-only** → texte FR extrait (« OUTPUT: 12vDC/300W »). OCR alimente la collection images (légende indexée) |
+| Clarification | **Fait** | Nœud `clarify` : après 2 recherches sans réponse, `clarify_question()` demande au LLM UNE question de précision ; règle ajoutée au prompt : jamais de réponse hors preuves (corrige une hallucination « capitale=Paris » détectée en test) |
 | Démo 4 scénarios | **Fait** | `demo_check.py` : 401 sans token ✅, question sourcée (4 citations) ✅, question image ✅, ticket pending→approuvé→`TCK-F4166F79` ✅, injection `refused` ✅. Doc interdit viewer : filtré au retrieval (prouvé via `/api/retrieve`), LLM a répondu depuis d'autres docs |
 
 ## Partiel / limites
 
 - **PGVector non implémenté** — décision : rester sur Qdrant (à valider avec l'encadrant, l'archi cible mentionne PGVector). Accès isolé dans `langchain_layer.py`.
 - **LLM = qwen2.5vl:3b** (seul modèle installé, VLM). `qwen3.8:27b` configuré par défaut mais **absent** et irréaliste sur 16 Go RAM sans GPU.
-- **MemorySaver** : approvals en attente perdues au restart → remplacement par store persistant + hash des tokens **prévus** (non faits).
-- Tokens `AUTH_USERS` en clair (démo).
-- Streamlit = ancienne démo non rebranchée ; interface active = `static/index.html` + API.
+- **SqliteSaver** en place (checkpoints persistants) ; tokens `AUTH_USERS` hachés SHA-256 (clair accepté pour compat).
+- Streamlit = `streamlit_app.py` (photo + question) non testé en live ; `app.py` = ancienne démo médicale.
 - Corpus fictif — le vrai manuel SAN reste à fournir.
 
 ## Étape 7 — finalisation (branche `finalisation`)
@@ -33,7 +35,7 @@
 | Point | État | Preuve |
 |---|---|---|
 | 1. Approvals persistantes + tokens hachés | **Fait** | `SqliteSaver` (`data/mcp/checkpoints.sqlite`) remplace `MemorySaver` ; `hash_token()` SHA-256, `.env` démo haché ; 401/200 vérifiés ; 29/29 tests |
-| 2. Bot Telegram live | **Non fait** | `telegram_bot.py` prêt ; token BotFather + user id requis pour test réel |
+| 2. Bot Telegram live | **Partiel** | @SanSageBot en ligne : question→réponse testée, photos supportées ; flux ticket `oui`/`non` en cours de test avec l'utilisateur |
 | 3. MLflow | **Fait** | `eval/mlflow_log.py` : 4 runs réels dans `maintidoc-retrieval-eval`, `mlflow ui` vérifié (HTTP 200) ; 29/29 tests |
 | 4. `/api/metrics` | **Fait** | latence moy/max, erreurs 5xx/4xx, événements sécurité, refus — admin only ; vérifié en réel |
 | 5. Docker Compose | **Non démarré** | `Dockerfile` + `docker-compose.yml` validés (`compose config`) ; daemon arrêté + disque/RAM insuffisants → pas de démarrage réel revendiqué |
@@ -41,7 +43,7 @@
 
 ## Non fait (reste)
 
-Docker démarré réellement, bot Telegram live (token requis), éval LLM complète (reprise auto dispo), client Streamlit/Telegram vocal-vidéo.
+Docker démarré réellement, éval LLM complète (reprise auto dispo — nécessite l'API arrêtée, Qdrant mono-process), vocal/vidéo Telegram, test streamlit live.
 
 ## Chiffres à retenir pour la soutenance
 
