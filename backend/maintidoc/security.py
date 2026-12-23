@@ -7,6 +7,7 @@ viewer (lecture seule, aucune action à impact).
 from __future__ import annotations
 
 import fnmatch
+import hashlib
 import json
 import logging
 import re
@@ -51,12 +52,19 @@ def _acl() -> dict:
     return _load_json(get_settings().doc_acl, {})
 
 
+def hash_token(token: str) -> str:
+    """Empreinte SHA-256 d'un token (stockage sans clair)."""
+    return hashlib.sha256(token.encode('utf-8')).hexdigest()
+
+
 def authenticate(token: str | None) -> dict | None:
-    """Retourne {'user','role','token'} si le token est valide, sinon None."""
+    """Retourne {'user','role','token'} si le token est valide, sinon None.
+    AUTH_USERS accepte des clés en clair (compat) ou hachées SHA-256."""
     if not token:
         audit("auth_fail", detail="token absent")
         return None
-    entry = _users().get(token)
+    users = _users()
+    entry = users.get(token) or users.get(hash_token(token))
     if not entry:
         audit("auth_fail", detail="token inconnu")
         return None

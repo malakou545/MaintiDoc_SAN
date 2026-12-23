@@ -220,7 +220,21 @@ def build_graph():
                             lambda s: 'ticket' if s.get('approved') else 'history')
     g.add_edge('ticket', 'history')
     g.add_edge('history', END)
-    return g.compile(checkpointer=MemorySaver())
+    return g.compile(checkpointer=_checkpointer())
+
+
+def _checkpointer():
+    """Checkpointer persistant (SQLite) pour survivre aux redémarrages ;
+    repli MemorySaver si la création échoue."""
+    try:
+        import sqlite3
+        from langgraph.checkpoint.sqlite import SqliteSaver
+        db = get_settings().mcp_data_abs / 'checkpoints.sqlite'
+        db.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(str(db), check_same_thread=False)
+        return SqliteSaver(conn)
+    except Exception:
+        return MemorySaver()
 
 
 _graph = None

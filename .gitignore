@@ -23,3 +23,5 @@ venv/
 backend/data/logs/
 data/logs/
 backend/models/
+data/mcp/checkpoints.sqlite
+backend/data/mcp/checkpoints.sqlite

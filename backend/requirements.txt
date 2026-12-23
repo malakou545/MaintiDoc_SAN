@@ -19,3 +19,4 @@ langgraph>=0.2
 mcp>=1.10
 # OCR optionnel (nécessite le binaire tesseract installé)
 pytesseract>=0.3.10
+langgraph-checkpoint-sqlite
