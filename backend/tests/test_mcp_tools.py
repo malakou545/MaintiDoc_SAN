@@ -16,7 +16,7 @@ def stub_agent_io(monkeypatch):
         'page_texts': {1: 'Notion SAN.'},
         'branches': {}, 'rrf': [],
     })
-    monkeypatch.setattr(graph.generation, 'generate', lambda q, e, i: {
+    monkeypatch.setattr(graph.generation, 'generate', lambda q, e, i, **kw: {
         'status': 'answered', 'answer': 'Réponse.', 'citations': [],
     })
 

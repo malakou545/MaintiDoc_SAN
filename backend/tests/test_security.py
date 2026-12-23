@@ -26,7 +26,7 @@ def stub_agent_io(monkeypatch):
         'page_texts': {('doc.pdf', 1): 'Contenu.'},
         'branches': {}, 'rrf': [],
     })
-    monkeypatch.setattr(graph.generation, 'generate', lambda q, e, i: {
+    monkeypatch.setattr(graph.generation, 'generate', lambda q, e, i, **kw: {
         'status': 'answered', 'answer': 'OK', 'citations': []})
 
 
