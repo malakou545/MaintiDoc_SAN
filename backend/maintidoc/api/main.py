@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -11,7 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from .. import graph, security
+from .. import graph, metrics, security
 from ..config import get_settings
 from ..ingest import index_document, parse_pdf
 from ..mcp_runtime import call_tool
@@ -38,6 +39,15 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="MaintiDoc API", version="2.1.0", lifespan=lifespan)
 STATIC = Path(__file__).resolve().parents[2] / "static"
+
+
+@app.middleware("http")
+async def metrics_middleware(request, call_next):
+    t = time.time()
+    resp = await call_next(request)
+    metrics.record_request(request.url.path, resp.status_code,
+                           time.time() - t)
+    return resp
 
 
 def get_identity(authorization: str | None = Header(default=None)) -> dict:
@@ -223,6 +233,14 @@ def approvals(limit: int = 20, identity: dict = Depends(get_identity)):
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/api/metrics")
+def get_metrics(identity: dict = Depends(get_identity)):
+    """Métriques runtime : latence, erreurs, refus (admin uniquement)."""
+    if identity["role"] != "admin":
+        raise HTTPException(403, "Métriques réservées à l'admin")
+    return metrics.snapshot()
 
 
 app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")

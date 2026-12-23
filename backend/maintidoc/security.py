@@ -125,6 +125,8 @@ def audit(event: str, user: str = "-", detail: str = "") -> None:
             fh.setFormatter(logging.Formatter("%(message)s"))
             _audit_logger.addHandler(fh)
         from datetime import datetime, timezone
+        from . import metrics
+        metrics.record_event(event)
         _audit_logger.info(json.dumps({
             "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "event": event, "user": user, "detail": detail[:300]},
