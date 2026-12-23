@@ -28,9 +28,20 @@
 - Streamlit = ancienne démo non rebranchée ; interface active = `static/index.html` + API.
 - Corpus fictif — le vrai manuel SAN reste à fournir.
 
-## Non fait (étape 7)
+## Étape 7 — finalisation (branche `finalisation`)
 
-Docker Compose, MLflow, monitoring, Telegram vocal/vidéo (Mini App WebRTC, faster-whisper, Piper), client StreamPlot final.
+| Point | État | Preuve |
+|---|---|---|
+| 1. Approvals persistantes + tokens hachés | **Fait** | `SqliteSaver` (`data/mcp/checkpoints.sqlite`) remplace `MemorySaver` ; `hash_token()` SHA-256, `.env` démo haché ; 401/200 vérifiés ; 29/29 tests |
+| 2. Bot Telegram live | **Non fait** | `telegram_bot.py` prêt ; token BotFather + user id requis pour test réel |
+| 3. MLflow | **Fait** | `eval/mlflow_log.py` : 4 runs réels dans `maintidoc-retrieval-eval`, `mlflow ui` vérifié (HTTP 200) ; 29/29 tests |
+| 4. `/api/metrics` | **Fait** | latence moy/max, erreurs 5xx/4xx, événements sécurité, refus — admin only ; vérifié en réel |
+| 5. Docker Compose | **Non démarré** | `Dockerfile` + `docker-compose.yml` validés (`compose config`) ; daemon arrêté + disque/RAM insuffisants → pas de démarrage réel revendiqué |
+| 6. Docs | **Fait** | README, backend/README, ce rapport, slides |
+
+## Non fait (reste)
+
+Docker démarré réellement, bot Telegram live (token requis), éval LLM complète (reprise auto dispo), client Streamlit/Telegram vocal-vidéo.
 
 ## Chiffres à retenir pour la soutenance
 

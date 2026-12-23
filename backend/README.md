@@ -20,7 +20,8 @@ Interface : http://127.0.0.1:8000 — Streamlit (ancienne démo) : `streamlit ru
 
 ## Sécurité
 
-- `Authorization: Bearer <token>` requis sur tous les endpoints sauf `/api/health` (`AUTH_USERS` = JSON token→{user,role})
+- `Authorization: Bearer <token>` requis sur tous les endpoints sauf `/api/health` (`AUTH_USERS` = JSON token→{user,role}, **clés SHA-256 recommandées** : `python -c "from maintidoc.security import hash_token; print(hash_token('x'))"`)
+- Checkpointer LangGraph **persistant** : `data/mcp/checkpoints.sqlite` (SqliteSaver) — les approvals en attente survivent au restart
 - Rôles : `admin` / `tech` / `viewer` — upload/purge et approbation réservés admin+tech
 - `DOC_ACL` = JSON glob→rôles, filtrage des hits **avant** fusion RRF ; document non listé = refusé
 - Anti prompt-injection sur la question (`status: refused`) + extraits marqués « données non fiables » dans le prompt
@@ -39,6 +40,7 @@ Interface : http://127.0.0.1:8000 — Streamlit (ancienne démo) : `streamlit ru
 | `GET /api/history` `/api/tickets` `/api/tickets/open` | Données des serveurs MCP |
 | `GET /api/equipment` `/api/equipment/{id}/history` | Inventaire + historique SAN |
 | `GET /api/approvals` | Demandes d'approbation |
+| `GET /api/metrics` | Métriques runtime (admin) : latence, erreurs, refus |
 | `GET /api/health` | Healthcheck (seul endpoint public) |
 
 ## Modules
@@ -52,11 +54,11 @@ Interface : http://127.0.0.1:8000 — Streamlit (ancienne démo) : `streamlit ru
 - `graph.py` — StateGraph LangGraph (retrieve→evidence→grade→generate→[reformulate]→approval_request→interrupt→ticket→history)
 - `mcp_servers.py` — 3 serveurs MCP streamable-http (SQLite `data/mcp/`)
 - `mcp_runtime.py` — démarrage threads + `call_tool()`
+- `metrics.py` — compteurs runtime (latence, erreurs, refus) → `/api/metrics`
 - `api/main.py` — FastAPI + `static/index.html`
 
 ## Limites connues
 
 - Qdrant local = **un seul processus** (verrou sur `data/qdrant`) ; ne pas lancer deux API en parallèle
-- Checkpointer `MemorySaver` : les threads interrompus sont perdus au redémarrage (remplacer par un store persistant)
-- Tokens `AUTH_USERS` en clair — hacher en production
+- Tokens `AUTH_USERS` : préférer les clés SHA-256 (`hash_token()`) — le clair reste accepté en compat
 - `SSLKEYLOGFILE` (Avast) est neutralisé et les ACs système exportés dans `data/cacert_system.pem` au premier import

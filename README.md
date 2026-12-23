@@ -59,6 +59,22 @@ python -m eval.run_gen_eval --split dev      # LLM réel, reprise auto (results_
 
 Fine-tuning reranker sur Colab : `notebooks/FINETUNING_GUIDE.md`.
 
+## MLflow
+
+```bash
+cd backend && python -m eval.mlflow_log      # importe les résultats réels
+mlflow ui --port 5000                        # http://127.0.0.1:5000
+```
+
+## Docker (préparé, non démarré sur cette machine)
+
+```bash
+docker compose config      # valide
+docker compose up --build  # nécessite daemon + ~2 Go images + modèles HF
+```
+
+Voir `docker-compose.yml` et `backend/Dockerfile`. Ollama reste sur l'hôte.
+
 ## Structure
 
 - `backend/maintidoc/` — pipeline (voir `backend/README.md` pour le détail modules)
@@ -70,9 +86,7 @@ Fine-tuning reranker sur Colab : `notebooks/FINETUNING_GUIDE.md`.
 ## Limites connues
 
 - Qdrant **local** = un seul processus API à la fois (verrou `data/qdrant`)
-- Checkpointer LangGraph **en mémoire** : une approbation en attente est
-  perdue si l'API redémarre (la demande `APR-…` reste en base SQLite)
-- Tokens en clair dans `.env` (démo) — hachage/rotation prévus en prod
+- Tokens `AUTH_USERS` : clés SHA-256 recommandées (clair accepté en compat démo)
 - Corpus **fictif** — remplacer par le vrai manuel = `POST /api/documents`
 - Machine de démo : 16 Go RAM sans GPU — compter ~3-5 min de cold start
   (préchargement modèles) et ~1-3 min par question (VLM 3B sur CPU)

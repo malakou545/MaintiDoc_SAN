@@ -34,8 +34,8 @@ Mentionner : FastAPI unique, clients = interface web / Telegram.
 - Fine-tuning reranker prévu sur Colab (données prêtes, sans fuite train/test).
 
 ## Slide 7 — Déploiement & suite
-- Fait : API FastAPI, interface web, bot Telegram texte (restreint à un user id).
-- Suite : Docker Compose, store d'approbation persistant, hash des tokens, client Streamlit, vocal/vidéo Telegram (whisper/Piper), MLflow.
+- Fait : API FastAPI, interface web, bot Telegram texte (restreint à un user id), checkpointer persistant, tokens hachés, MLflow (4 runs d'éval), `/api/metrics`, Dockerfile + compose (validés, non démarrés).
+- Suite : démarrage Docker réel, store MLflow serveur, vocal/vidéo Telegram (whisper/Piper), Streamlit rebranché.
 
 ## Slide 8 — Conclusion
 MaintiDoc démontre une boucle RAG agentique **sûre par construction** :
