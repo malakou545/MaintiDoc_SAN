@@ -12,10 +12,10 @@
 | Reranker multilingue | **Fait** | `mmarco-mMiniLMv2-L12` (FR inclus) ; v2-m3 évalué aussi |
 | Sécurité | **Fait** | Auth Bearer + RBAC (admin/tech/viewer) + ACL documentaire filtrée **avant** fusion RRF + anti-injection (question et document) + audit log JSONL. **29/29 tests** |
 | Perf | **Fait** | `keep_alive=30m` + préchargement modèles : génération 41,7 s → **12,7 s** à chaud ; retrieval froid 251 s → chaud ~12 s |
-| Évaluation retrieval | **Fait** | 46 questions annotées (22 dev / 24 test). **Résultats réels** : sans reranker R@5=0,849 nDCG=0,730 MRR=0,716 ; mmarco 0,919/0,767/0,726 ; v2-m3 0,942/0,834/0,805 (latence 82 s vs 11 s — non retenu sur CPU) |
+| Évaluation retrieval | **Fait** | 46 questions annotées (22 dev / 24 test). **Résultats réels** : sans reranker R@5=0,849 nDCG=0,730 MRR=0,716 ; mmarco 0,919/0,767/0,726 ; **mmarco fine-tuné Colab 0,907/0,790/0,759 (6,9 s)** ; v2-m3 0,942/0,834/0,805 (82 s — non retenu sur CPU) |
+| Fine-tuning reranker | **Fait** | Entraîné sur Colab (T4, ST 5.7.0, 2 epochs) : `backend/models/mmarco-ft-final` (non versionné, ~470 Mo). Pool d'éval : avant R@5=0,818/nDCG=0,739/MRR=0,731 → après : voir cellule 7 du notebook. Gain local : nDCG +0,023, MRR +0,033, latence ÷1,6 vs mmarco de base ; Recall@5 −0,012 (dans le bruit, n=43) |
 | Éval génération (partiel) | **Partiel** | 2/23 questions dev traitées avant arrêt : 2 `answered`, kw 0,67/1,0, citations 100 % vérifiées, ~91 s/question. Reprise automatique implémentée (`results_gen_dev.jsonl`) — **le run complet n'a pas été refait** |
 | Injection réelle (vrai LLM) | **Non fait** | Testée au niveau prompt/construction et via ACL ; le run LLM complet a été interrompu pour la démo |
-| Fine-tuning reranker | **Prêt, non exécuté** | `train.jsonl`/`dev.jsonl` (200 paires, négatifs durs, sans fuite) + `rerank_dev_pool.jsonl` à générer (Qdrant libre requis) + notebook Colab + guide |
 | Bot Telegram | **Fait (non testé live)** | `telegram_bot.py` : texte seul, restreint à `TELEGRAM_ALLOWED_USER_ID`, appelle `/api/query`, gère `oui`/`non` pour les approbations. **Nécessite un token BotFather pour test réel** |
 | Démo 4 scénarios | **Fait** | `demo_check.py` : 401 sans token ✅, question sourcée (4 citations) ✅, question image ✅, ticket pending→approuvé→`TCK-F4166F79` ✅, injection `refused` ✅. Doc interdit viewer : filtré au retrieval (prouvé via `/api/retrieve`), LLM a répondu depuis d'autres docs |
 

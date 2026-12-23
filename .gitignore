@@ -22,3 +22,4 @@ venv/
 .streamlit/secrets.toml
 backend/data/logs/
 data/logs/
+backend/models/
