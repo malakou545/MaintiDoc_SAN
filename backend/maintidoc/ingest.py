@@ -25,8 +25,15 @@ def ocr_image(img: Image.Image) -> str:
     try:
         import shutil
         import pytesseract
+        tessdata = Path(__file__).resolve().parent.parent / "data" / "tessdata"
+        if (tessdata / "fra.traineddata").exists():
+            import os
+            os.environ.setdefault("TESSDATA_PREFIX", str(tessdata))
         if not shutil.which("tesseract"):
-            return ""
+            default = Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe")
+            if not default.exists():
+                return ""
+            pytesseract.pytesseract.tesseract_cmd = str(default)
         return pytesseract.image_to_string(img, lang="fra+eng").strip()
     except Exception:
         return ""
