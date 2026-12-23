@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import random
 from pathlib import Path
 
 from .build_finetune_data import QUESTIONS, SIBLING, page_texts as pdf_texts
@@ -24,11 +23,11 @@ EVAL_DIR = Path(__file__).resolve().parent
 
 
 def dev_questions() -> list[tuple]:
-    """Reproduit exactement le split de build_finetune_data.main()."""
-    qids = sorted({q[0] for q in QUESTIONS})
-    random.seed(42)
-    random.shuffle(qids)
-    dev_qids = set(qids[: max(1, len(qids) // 5)])
+    """Questions de dev = exactement les qids présents dans dev.jsonl
+    (le split est déjà figé là — pas de second tirage aléatoire)."""
+    dev_qids = {json.loads(l)['qid']
+                for l in (EVAL_DIR / 'dev.jsonl')
+                .read_text(encoding='utf-8').splitlines() if l.strip()}
     return [q for q in QUESTIONS if q[0] in dev_qids]
 
 
