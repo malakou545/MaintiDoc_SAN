@@ -66,7 +66,8 @@ def build_context(pages: list[dict], page_texts: dict,
 
 
 def _ollama_chat_with_images(question: str, evidence: list[dict],
-                             images: list[dict]) -> str:
+                             images: list[dict],
+                             user_image_b64: str | None = None) -> str:
     """Appel Ollama avec images via l'API HTTP native (ChatOllama ne gère pas
     tous les VLM ; on garde LangChain pour le texte seul)."""
     from ollama import Client
@@ -76,20 +77,29 @@ def _ollama_chat_with_images(question: str, evidence: list[dict],
         f'[{e["id"]} | page {e["page"]} | {e["type"]}]\n{e["content"]}' for e in evidence)
     message = {'role': 'user',
                'content': f'Question : {question}\n\nPREUVES :\n{evidence_text}\n\nIDs autorisés : {json.dumps(allowed, ensure_ascii=False)}'}
-    if images:
-        message['images'] = [im['bytes'] for im in images]
-    result = Client(host=s.ollama_host, timeout=240).chat(
+    # Ollama attend des images en base64 (data brute -> 400 Bad Request)
+    import base64
+    all_images = [base64.b64encode(im['bytes']).decode() for im in images]
+    if user_image_b64:
+        # Photo fournie par l'utilisateur : déjà validée/base64 côté API
+        all_images.append(user_image_b64)
+    if all_images:
+        message['images'] = all_images
+    result = Client(host=s.ollama_host, timeout=600).chat(
         model=s.ollama_model,
         messages=[{'role': 'system', 'content': INSTRUCTIONS}, message],
         format='json',
-        options={'num_ctx': 4096, 'num_predict': 600, 'temperature': 0},
+        # Les images consomment ~1-1,5k tokens : contexte élargi seulement alors
+        options={'num_ctx': 8192 if all_images else 4096,
+                 'num_predict': 600, 'temperature': 0},
         keep_alive=s.ollama_keep_alive)
     return result.message.content
 
 
-def generate(question: str, evidence: list[dict], images: list[dict]) -> dict:
+def generate(question: str, evidence: list[dict], images: list[dict],
+             user_image_b64: str | None = None) -> dict:
     """ Génère la réponse JSON et valide structurellement les citations. """
-    raw = _ollama_chat_with_images(question, evidence, images)
+    raw = _ollama_chat_with_images(question, evidence, images, user_image_b64)
     try:
         parsed = json.loads(raw)
     except json.JSONDecodeError:

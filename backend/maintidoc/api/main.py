@@ -61,11 +61,34 @@ def get_identity(authorization: str | None = Header(default=None)) -> dict:
     return ident
 
 
+_IMAGE_MAX_BYTES = 4 * 1024 * 1024
+
+
+def _validate_image(raw: str) -> str:
+    """Valide une image utilisateur (data URL ou base64) -> base64 pur.
+    Retourne le base64 sans préfixe data: pour le graphe."""
+    import base64
+    b64 = raw.split(",", 1)[-1] if raw.startswith("data:") else raw
+    try:
+        data = base64.b64decode(b64, validate=True)
+    except Exception:
+        raise HTTPException(400, "image invalide (base64)")
+    if len(data) > _IMAGE_MAX_BYTES:
+        raise HTTPException(413, "image trop volumineuse (max 4 Mo)")
+    # sniffing minimal du type réel (png / jpeg / webp)
+    ok = (data[:8] == b"\x89PNG\r\n\x1a\n" or data[:3] == b"\xff\xd8\xff"
+          or (data[:4] == b"RIFF" and data[8:12] == b"WEBP"))
+    if not ok:
+        raise HTTPException(400, "format image non supporté (png/jpeg/webp)")
+    return base64.b64encode(data).decode()
+
+
 class QueryRequest(BaseModel):
     question: str
     visual_query: str | None = None
     document: str | None = None
     user: str = "anonymous"
+    image: str | None = None  # data URL ou base64 brut (png/jpeg/webp, <=4 Mo)
 
 
 class ResumeRequest(BaseModel):
@@ -131,10 +154,11 @@ def query(req: QueryRequest, identity: dict = Depends(get_identity)):
     L'identité vient du token, jamais du champ `user` du corps."""
     if not req.question.strip():
         raise HTTPException(400, "question requise")
+    image_b64 = _validate_image(req.image) if req.image else None
     try:
         return graph.run(req.question, req.visual_query,
                          user=identity["user"], role=identity["role"],
-                         document=req.document)
+                         document=req.document, image_b64=image_b64)
     except Exception as ex:
         raise HTTPException(500, f"Erreur agent : {type(ex).__name__}: {ex}")
 

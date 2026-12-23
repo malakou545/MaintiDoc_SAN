@@ -103,12 +103,36 @@ def fmt_answer(res: dict) -> str:
     return out
 
 
+def fetch_photo_b64(msg: dict) -> str | None:
+    """Télécharge la plus grande taille d'une photo Telegram -> base64."""
+    import base64
+    photos = msg.get("photo") or []
+    if not photos:
+        return None
+    file_id = photos[-1]["file_id"]  # la plus grande résolution
+    try:
+        info = tg("getFile", file_id=file_id)
+        fpath = (info.get("result") or {}).get("file_path")
+        if not fpath:
+            return None
+        url = f"https://api.telegram.org/file/bot{BOT_TOKEN}/{fpath}"
+        with urllib.request.urlopen(url, timeout=60) as r:
+            return base64.b64encode(r.read()).decode()
+    except Exception as ex:
+        print(f"photo download error: {ex}", flush=True)
+        return None
+
+
 def handle(msg: dict):
     chat_id = msg["chat"]["id"]
     user_id = str(msg["from"]["id"])
-    text = (msg.get("text") or "").strip()
-    if not text:
+    text = (msg.get("text") or msg.get("caption") or "").strip()
+    has_photo = bool(msg.get("photo"))
+    if not text and not has_photo:
         return
+    image_b64 = fetch_photo_b64(msg) if has_photo else None
+    if has_photo and not text:
+        text = "Decris ce document et reponds a la question."
 
     # Pending approval en attente pour ce chat ?
     pend = _pending.get(chat_id)
@@ -124,7 +148,7 @@ def handle(msg: dict):
         return
 
     ack = send_typing(chat_id)
-    _, res = api("/api/query", {"question": text})
+    _, res = api("/api/query", {"question": text, "image": image_b64})
     if res.get("status") == "pending_approval":
         appr = res.get("approval") or {}
         _pending[chat_id] = {

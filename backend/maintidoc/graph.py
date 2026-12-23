@@ -23,6 +23,7 @@ class AgentState(TypedDict, total=False):
     user: str
     role: str
     document: str
+    user_image_b64: str
     retrieval: dict
     evidence: list
     images: list
@@ -89,7 +90,9 @@ def node_reformulate(state: AgentState) -> dict:
 
 
 def node_generate(state: AgentState) -> dict:
-    parsed = generation.generate(state['question'], state['evidence'], state['images'])
+    parsed = generation.generate(state['question'], state['evidence'],
+                                 state['images'],
+                                 user_image_b64=state.get('user_image_b64'))
     wants_action = bool(re.search(r'ticket|intervention|remplacement|remplacer|créer|ouvrir',
                                   state['question'], re.I))
     return {'answer': parsed, 'wants_action': wants_action,
@@ -261,7 +264,8 @@ def _serialize(final: dict) -> dict:
 
 def run(question: str, visual_query: str | None = None,
         user: str = 'anonymous', role: str = 'admin',
-        document: str | None = None) -> dict:
+        document: str | None = None,
+        image_b64: str | None = None) -> dict:
     """Exécecute le graphe. Si une action à impact est détectée, le graphe
     s'interrompt : retourne status='pending_approval' + thread_id à reprendre
     via resume(). Refuse les questions avec injection évidente."""
@@ -288,6 +292,7 @@ def run(question: str, visual_query: str | None = None,
         'user': user,
         'role': role,
         'document': document or '',
+        'user_image_b64': image_b64 or '',
     }, cfg)
     interrupts = final.get('__interrupt__') or []
     if interrupts:
