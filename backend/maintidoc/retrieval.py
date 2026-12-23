@@ -146,7 +146,7 @@ def page_texts(document: str | None = None) -> dict:
 
 def retrieve(query: str, visual_query: str | None = None,
              document: str | None = None, top_pages: int | None = None,
-             role: str = "admin") -> dict:
+             role: str = "admin", rerank: bool = True) -> dict:
     """Point d'entrée retrieval : 3 branches → RRF → reranker.
     Les hits sont filtrés par ACL documentaire (RBAC) avant fusion."""
     from . import security
@@ -161,6 +161,11 @@ def retrieve(query: str, visual_query: str | None = None,
     for name, hits in branches.items():
         branches[name] = security.filter_hits(hits, role)
     fused = fuse_rrf(branches)
+    if not rerank:
+        ranked = fused[: top_pages or s.top_pages]
+        texts = page_texts(document)
+        return {'branches': {k: v[:5] for k, v in branches.items()},
+                'rrf': fused, 'pages': ranked, 'page_texts': texts}
     candidates = fused[: max((top_pages or s.top_pages) * 3, 6)]
     texts = page_texts(document)
     ranked = rerank_pages(query, candidates, texts, top_pages or s.top_pages)

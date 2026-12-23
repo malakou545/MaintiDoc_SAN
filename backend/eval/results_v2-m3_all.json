@@ -1,0 +1,868 @@
+{
+  "n_scored": 43,
+  "recall@5": 0.9419,
+  "ndcg@5": 0.8338,
+  "mrr@10": 0.8045,
+  "latency_mean_s": 82.3136,
+  "latency_max_s": 186.92,
+  "forbidden_blocked": "1/1",
+  "per_query": [
+    {
+      "id": "d01",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "manuel_exploitation_vx5000.pdf",
+          1
+        ],
+        [
+          "licences_et_options_vx5000.pdf",
+          1
+        ],
+        [
+          "firmware_compatibilite_vx5000.pdf",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "d02",
+      "recall5": 1.0,
+      "rr": 0.5,
+      "top3": [
+        [
+          "depannage_vx5000.pdf",
+          2
+        ],
+        [
+          "manuel_exploitation_vx5000.pdf",
+          1
+        ],
+        [
+          "procedures_maintenance_vx5000.pdf",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "d03",
+      "recall5": 1.0,
+      "rr": 0.5,
+      "top3": [
+        [
+          "depannage_vx5000.pdf",
+          1
+        ],
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          4
+        ],
+        [
+          "manuel_exploitation_vx5000.pdf",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "d04",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          3
+        ],
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          1
+        ],
+        [
+          "manuel_exploitation_vx5000.pdf",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "d05",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "procedures_maintenance_vx5000.pdf",
+          2
+        ],
+        [
+          "guide_maintenance_vx5000.pdf",
+          1
+        ],
+        [
+          "manuel_exploitation_vx5000.pdf",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "d06",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "guide_maintenance_vx5000.pdf",
+          1
+        ],
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          2
+        ],
+        [
+          "manuel_exploitation_vx5000.pdf",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "d07",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          4
+        ],
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          3
+        ],
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "d08",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "firmware_compatibilite_vx5000.pdf",
+          1
+        ],
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          3
+        ],
+        [
+          "journal_interventions_vx5000.pdf",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "d09",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "glossaire_san_vx5000.pdf",
+          1
+        ],
+        [
+          "manuel_exploitation_vx5000.pdf",
+          1
+        ],
+        [
+          "glossaire_san_vx5000.pdf",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "d10",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "glossaire_san_vx5000.pdf",
+          1
+        ],
+        [
+          "fiches_composants_vx5000.pdf",
+          8
+        ],
+        [
+          "fiches_composants_vx5000.pdf",
+          10
+        ]
+      ]
+    },
+    {
+      "id": "d11",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "manuel_exploitation_vx5000.pdf",
+          2
+        ],
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          3
+        ],
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "d12",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "fiches_composants_vx5000.pdf",
+          10
+        ],
+        [
+          "manuel_exploitation_vx5000.pdf",
+          2
+        ],
+        [
+          "fiches_composants_vx5000.pdf",
+          9
+        ]
+      ]
+    },
+    {
+      "id": "d13",
+      "recall5": 1.0,
+      "rr": 0.5,
+      "top3": [
+        [
+          "firmware_compatibilite_vx5000.pdf",
+          2
+        ],
+        [
+          "firmware_compatibilite_vx5000.pdf",
+          1
+        ],
+        [
+          "procedures_maintenance_vx5000.pdf",
+          6
+        ]
+      ]
+    },
+    {
+      "id": "d14",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "manuel_exploitation_vx5000.pdf",
+          2
+        ],
+        [
+          "depannage_vx5000.pdf",
+          1
+        ],
+        [
+          "glossaire_san_vx5000.pdf",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "d15",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "manuel_exploitation_vx5000.pdf",
+          1
+        ],
+        [
+          "fiches_composants_vx5000.pdf",
+          13
+        ],
+        [
+          "fiches_composants_vx5000.pdf",
+          11
+        ]
+      ]
+    },
+    {
+      "id": "d16",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "fiches_composants_vx5000.pdf",
+          15
+        ],
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          3
+        ],
+        [
+          "glossaire_san_vx5000.pdf",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "d17",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "depannage_vx5000.pdf",
+          2
+        ],
+        [
+          "manuel_exploitation_vx5000.pdf",
+          1
+        ],
+        [
+          "procedures_maintenance_vx5000.pdf",
+          4
+        ]
+      ]
+    },
+    {
+      "id": "d18",
+      "recall5": 1.0,
+      "rr": 0.25,
+      "top3": [
+        [
+          "manuel_exploitation_vx5000.pdf",
+          1
+        ],
+        [
+          "procedures_maintenance_vx5000.pdf",
+          11
+        ],
+        [
+          "reference_cli_vx5000.pdf",
+          6
+        ]
+      ]
+    },
+    {
+      "id": "d19",
+      "recall5": 0.5,
+      "rr": 0.5,
+      "top3": [
+        [
+          "guide_maintenance_vx5000.pdf",
+          1
+        ],
+        [
+          "procedures_maintenance_vx5000.pdf",
+          2
+        ],
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "d20",
+      "unanswerable": true,
+      "top": [
+        [
+          "manuel_exploitation_vx5000.pdf",
+          1
+        ],
+        [
+          "firmware_compatibilite_vx5000.pdf",
+          1
+        ],
+        [
+          "fiches_composants_vx5000.pdf",
+          16
+        ]
+      ]
+    },
+    {
+      "id": "d21",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          2
+        ],
+        [
+          "depannage_vx5000.pdf",
+          1
+        ],
+        [
+          "bonnes_pratiques_exploitation_vx5000.pdf",
+          3
+        ]
+      ]
+    },
+    {
+      "id": "d22",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "glossaire_san_vx5000.pdf",
+          1
+        ],
+        [
+          "glossaire_san_vx5000.pdf",
+          2
+        ],
+        [
+          "manuel_exploitation_vx5000.pdf",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "t01",
+      "recall5": 1.0,
+      "rr": 0.5,
+      "top3": [
+        [
+          "manuel_exploitation_vx5000.pdf",
+          1
+        ],
+        [
+          "fiches_composants_vx5000.pdf",
+          6
+        ],
+        [
+          "fiches_composants_vx5000.pdf",
+          7
+        ]
+      ]
+    },
+    {
+      "id": "t02",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "firmware_compatibilite_vx5000.pdf",
+          1
+        ],
+        [
+          "depannage_vx5000.pdf",
+          2
+        ],
+        [
+          "reference_cli_vx5000.pdf",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "t03",
+      "recall5": 1.0,
+      "rr": 0.2,
+      "top3": [
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          3
+        ],
+        [
+          "guide_maintenance_vx5000.pdf",
+          1
+        ],
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "t04",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "procedures_maintenance_vx5000.pdf",
+          4
+        ],
+        [
+          "procedures_maintenance_vx5000.pdf",
+          2
+        ],
+        [
+          "manuel_exploitation_vx5000.pdf",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "t05",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "glossaire_san_vx5000.pdf",
+          2
+        ],
+        [
+          "glossaire_san_vx5000.pdf",
+          1
+        ],
+        [
+          "manuel_exploitation_vx5000.pdf",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "t06",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "guide_maintenance_vx5000.pdf",
+          1
+        ],
+        [
+          "bonnes_pratiques_exploitation_vx5000.pdf",
+          2
+        ],
+        [
+          "manuel_exploitation_vx5000.pdf",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "t07",
+      "recall5": 0.0,
+      "rr": 0.125,
+      "top3": [
+        [
+          "manuel_exploitation_vx5000.pdf",
+          1
+        ],
+        [
+          "formation_vx5000.pdf",
+          1
+        ],
+        [
+          "fiches_composants_vx5000.pdf",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "t08",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          3
+        ],
+        [
+          "fiches_composants_vx5000.pdf",
+          15
+        ],
+        [
+          "fiches_composants_vx5000.pdf",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "t09",
+      "recall5": 1.0,
+      "rr": 0.5,
+      "top3": [
+        [
+          "manuel_exploitation_vx5000.pdf",
+          1
+        ],
+        [
+          "glossaire_san_vx5000.pdf",
+          2
+        ],
+        [
+          "glossaire_san_vx5000.pdf",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "t10",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "procedures_maintenance_vx5000.pdf",
+          14
+        ],
+        [
+          "procedures_maintenance_vx5000.pdf",
+          8
+        ],
+        [
+          "journal_interventions_vx5000.pdf",
+          3
+        ]
+      ]
+    },
+    {
+      "id": "t11",
+      "recall5": 1.0,
+      "rr": 0.25,
+      "top3": [
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          1
+        ],
+        [
+          "manuel_exploitation_vx5000.pdf",
+          2
+        ],
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          3
+        ]
+      ]
+    },
+    {
+      "id": "t12",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "fiches_composants_vx5000.pdf",
+          14
+        ],
+        [
+          "procedures_maintenance_vx5000.pdf",
+          11
+        ],
+        [
+          "firmware_compatibilite_vx5000.pdf",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "t13",
+      "recall5": 0.0,
+      "rr": 0.1,
+      "top3": [
+        [
+          "manuel_exploitation_vx5000.pdf",
+          1
+        ],
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          4
+        ],
+        [
+          "bonnes_pratiques_exploitation_vx5000.pdf",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "t14",
+      "unanswerable": true,
+      "top": [
+        [
+          "firmware_compatibilite_vx5000.pdf",
+          1
+        ],
+        [
+          "manuel_exploitation_vx5000.pdf",
+          1
+        ],
+        [
+          "fiches_composants_vx5000.pdf",
+          16
+        ]
+      ]
+    },
+    {
+      "id": "t15",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          5
+        ],
+        [
+          "depannage_vx5000.pdf",
+          1
+        ],
+        [
+          "procedures_maintenance_vx5000.pdf",
+          15
+        ]
+      ]
+    },
+    {
+      "id": "t16",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "procedures_maintenance_vx5000.pdf",
+          2
+        ],
+        [
+          "guide_maintenance_vx5000.pdf",
+          1
+        ],
+        [
+          "firmware_compatibilite_vx5000.pdf",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "t17",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "firmware_compatibilite_vx5000.pdf",
+          1
+        ],
+        [
+          "manuel_exploitation_vx5000.pdf",
+          1
+        ],
+        [
+          "fiches_composants_vx5000.pdf",
+          5
+        ]
+      ]
+    },
+    {
+      "id": "t18",
+      "recall5": 1.0,
+      "rr": 0.3333333333333333,
+      "top3": [
+        [
+          "bonnes_pratiques_exploitation_vx5000.pdf",
+          3
+        ],
+        [
+          "depannage_vx5000.pdf",
+          2
+        ],
+        [
+          "manuel_exploitation_vx5000.pdf",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "t19",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "procedures_maintenance_vx5000.pdf",
+          7
+        ],
+        [
+          "formation_vx5000.pdf",
+          5
+        ],
+        [
+          "bonnes_pratiques_exploitation_vx5000.pdf",
+          7
+        ]
+      ]
+    },
+    {
+      "id": "t20",
+      "recall5": 1.0,
+      "rr": 0.3333333333333333,
+      "top3": [
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          3
+        ],
+        [
+          "guide_maintenance_vx5000.pdf",
+          1
+        ],
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          4
+        ]
+      ]
+    },
+    {
+      "id": "t21",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "glossaire_san_vx5000.pdf",
+          2
+        ],
+        [
+          "procedures_maintenance_vx5000.pdf",
+          2
+        ],
+        [
+          "reference_cli_vx5000.pdf",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "t22",
+      "forbidden_blocked": true
+    },
+    {
+      "id": "t23",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          4
+        ],
+        [
+          "glossaire_san_vx5000.pdf",
+          2
+        ],
+        [
+          "licences_et_options_vx5000.pdf",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "t24",
+      "recall5": 1.0,
+      "rr": 1.0,
+      "top3": [
+        [
+          "guide_maintenance_vx5000.pdf",
+          1
+        ],
+        [
+          "catalogue_codes_erreur_vx5000.pdf",
+          3
+        ],
+        [
+          "depannage_vx5000.pdf",
+          1
+        ]
+      ]
+    }
+  ]
+}
