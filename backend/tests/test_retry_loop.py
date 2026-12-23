@@ -27,10 +27,12 @@ def counters(monkeypatch):
                                                         'type': 'page',
                                                         'content': 'x'}]
                                                       if pages else [], []))
+    monkeypatch.setattr(graph.generation, 'clarify_question',
+                        lambda q: 'Question de clarification de test ?')
     return state, make_retrieve
 
 
-def _gen_answered(q, e, i):
+def _gen_answered(q, e, i, **kw):
     return {'status': 'answered', 'answer': 'OK', 'citations': []}
 
 
@@ -68,7 +70,7 @@ def test_needs_clarification_answer_triggers_reformulation(counters, monkeypatch
     ])
     monkeypatch.setattr(graph.retrieval, 'retrieve', fake_retrieve)
     monkeypatch.setattr(graph.generation, 'generate',
-                        lambda q, e, i: next(answers))
+                        lambda q, e, i, **kw: next(answers))
     res = graph.run('question ambiguë', user='t')
     assert state['retrieve'] == 2
     assert 'question ambiguë' in queries[0]
@@ -80,7 +82,7 @@ def test_retry_is_bounded(counters, monkeypatch):
     """Réponses toujours needs_clarification → exactement 2 recherches max."""
     state, make = counters
     monkeypatch.setattr(graph.retrieval, 'retrieve', make([GOOD_RETRIEVAL]))
-    monkeypatch.setattr(graph.generation, 'generate', lambda q, e, i: {
+    monkeypatch.setattr(graph.generation, 'generate', lambda q, e, i, **kw: {
         'status': 'needs_clarification', 'answer': '?', 'citations': []})
     res = graph.run('question sans réponse', user='t')
     assert state['retrieve'] == 2

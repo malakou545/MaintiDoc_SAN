@@ -99,19 +99,29 @@ def node_generate(state: AgentState) -> dict:
             'status': parsed.get('status', 'answered')}
 
 
+def node_clarify(state: AgentState) -> dict:
+    """Boucle épuisée sans réponse : le LLM pose une question de clarification."""
+    q = generation.clarify_question(state['question'])
+    return {'status': 'needs_clarification',
+            'answer': {'status': 'needs_clarification', 'answer': q,
+                       'citations': [],
+                       'uncertainties': ['Réponse impossible sans précision ; '
+                                         'aucune information inventée.']}}
+
+
 def _after_grade(state: AgentState) -> str:
     """Preuves insuffisantes → nouvelle recherche si tentatives restantes."""
     if state.get('evidence'):
         return 'generate'
-    return 'retrieve' if state.get('attempts', 0) < RETRY_MAX else END
+    return 'retrieve' if state.get('attempts', 0) < RETRY_MAX else 'clarify'
 
 
 def _after_generate(state: AgentState) -> str:
     """Réponse non soutenue → reformulation + recherche, sinon suite."""
     ans = state.get('answer') or {}
-    if (ans.get('status') == 'needs_clarification'
-            and state.get('attempts', 0) < RETRY_MAX):
-        return 'reformulate'
+    if ans.get('status') == 'needs_clarification':
+        return ('reformulate' if state.get('attempts', 0) < RETRY_MAX
+                else 'clarify')
     if state.get('wants_action'):
         return 'approval_request'
     return 'history'
@@ -210,6 +220,7 @@ def build_graph():
     g.add_node('approval_request', node_approval_request)
     g.add_node('approval_decision', node_approval_decision)
     g.add_node('ticket', node_ticket)
+    g.add_node('clarify', node_clarify)
     g.add_node('history', node_history)
 
     g.set_entry_point('retrieve')
@@ -222,6 +233,7 @@ def build_graph():
     g.add_conditional_edges('approval_decision',
                             lambda s: 'ticket' if s.get('approved') else 'history')
     g.add_edge('ticket', 'history')
+    g.add_edge('clarify', 'history')
     g.add_edge('history', END)
     return g.compile(checkpointer=_checkpointer())
 
