@@ -29,7 +29,7 @@ def image_embeddings():
 def ollama_llm() -> ChatOllama:
     s = get_settings()
     return ChatOllama(model=s.ollama_model, base_url=s.ollama_host,
-                      temperature=0, num_ctx=4096, num_predict=700)
+                      temperature=0, num_ctx=4096, num_predict=600)
 
 
 @lru_cache

@@ -21,6 +21,13 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from pathlib import Path
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).resolve().parent / ".env")
+except ImportError:
+    pass
 
 API_BASE = os.environ.get("API_BASE", "http://127.0.0.1:8000")
 API_TOKEN = os.environ.get("API_TOKEN", "demo-tech-token")
@@ -57,6 +64,29 @@ def send(chat_id: int, text: str):
         tg("sendMessage", chat_id=chat_id, text=text[i:i + 4000])
 
 
+def send_typing(chat_id: int) -> int | None:
+    """Accusé de réception immédiat ; retourne message_id pour édition."""
+    try:
+        r = tg("sendMessage", chat_id=chat_id,
+               text="⏳ Recherche en cours… (peut prendre 1-3 min)")
+        return (r.get("result") or {}).get("message_id")
+    except Exception:
+        return None
+
+
+def edit(chat_id: int, message_id: int | None, text: str):
+    """Remplace le message d'attente par la réponse ; sinon envoie."""
+    if message_id:
+        try:
+            tg("editMessageText", chat_id=chat_id,
+               message_id=message_id, text=text[:4000])
+            if len(text) <= 4000:
+                return
+        except Exception:
+            pass
+    send(chat_id, text)
+
+
 def fmt_answer(res: dict) -> str:
     status = res.get("status", "?")
     ans = res.get("answer") or {}
@@ -84,14 +114,16 @@ def handle(msg: dict):
     pend = _pending.get(chat_id)
     if pend and text.lower() in ("oui", "non", "yes", "no", "o", "n"):
         approved = text.lower() in ("oui", "yes", "o")
+        ack = send_typing(chat_id)
         _, res = api("/api/query/resume",
                      {"approved": approved,
                       "thread_id": pend["thread_id"],
                       "approval_id": pend.get("approval_id")})
         _pending.pop(chat_id, None)
-        send(chat_id, fmt_answer(res))
+        edit(chat_id, ack, fmt_answer(res))
         return
 
+    ack = send_typing(chat_id)
     _, res = api("/api/query", {"question": text})
     if res.get("status") == "pending_approval":
         appr = res.get("approval") or {}
@@ -99,15 +131,15 @@ def handle(msg: dict):
             "thread_id": res.get("thread_id") or appr.get("thread_id"),
             "approval_id": res.get("approval_id") or appr.get("id"),
         }
-    send(chat_id, fmt_answer(res))
+    edit(chat_id, ack, fmt_answer(res))
 
 
 def main():
     if not BOT_TOKEN or not ALLOWED_USER:
         sys.exit("Définir TELEGRAM_BOT_TOKEN et TELEGRAM_ALLOWED_USER_ID")
     offset = 0
-    print(f"Bot MaintiDoc démarré — autorisé : user {ALLOWED_USER} "
-          f"→ {API_BASE}", flush=True)
+    print(f"Bot MaintiDoc demarre - autorise : user {ALLOWED_USER} "
+          f"-> {API_BASE}", flush=True)
     while True:
         try:
             updates = tg("getUpdates", offset=offset, timeout=50)

@@ -33,7 +33,7 @@ def _doc_slug(document: str) -> str:
 
 
 def build_context(pages: list[dict], page_texts: dict,
-                  image_hits: list[dict], max_chars: int = 8500) -> tuple[list[dict], list[dict]]:
+                  image_hits: list[dict], max_chars: int = 6000) -> tuple[list[dict], list[dict]]:
     """Construit les preuves texte et sélectionne les images à transmettre au VLM."""
     s = get_settings()
     evidence, used = [], 0
@@ -82,7 +82,7 @@ def _ollama_chat_with_images(question: str, evidence: list[dict],
         model=s.ollama_model,
         messages=[{'role': 'system', 'content': INSTRUCTIONS}, message],
         format='json',
-        options={'num_ctx': 4096, 'num_predict': 700, 'temperature': 0},
+        options={'num_ctx': 4096, 'num_predict': 600, 'temperature': 0},
         keep_alive=s.ollama_keep_alive)
     return result.message.content
 
