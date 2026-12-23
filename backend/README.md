@@ -1,13 +1,13 @@
 # MaintiDoc backend — RAG agentique
 
-Pipeline : PDF → extraction (texte/tableaux/images/OCR) → embeddings → **Qdrant local** → retrieval **3 branches** (dense BGE-M3, dense CLIP, TF-IDF) → **RRF** → **reranker** → génération **Ollama** (citations JSON validées) → orchestration **LangGraph** → outils **MCP** (historique, tickets, approbation humaine).
+Pipeline : PDF → extraction (texte/tableaux/images/OCR) → embeddings → **Qdrant local** → retrieval **3 branches** (dense BGE-M3, dense CLIP, TF-IDF) → **RRF** → **reranker** → génération **Ollama** (citations JSON validées) → orchestration **LangGraph** (boucle de retry bornée à 2) → outils **MCP** (historique, tickets, approbation humaine **interrupt()** — aucun ticket sans approbation).
 
 ## Lancer
 
 ```bash
 cd backend
 pip install -r requirements.txt
-cp .env.example .env        # adapter OLLAMA_MODEL si besoin
+cp .env.example .env        # renseigner AUTH_USERS, DOC_ACL, OLLAMA_MODEL
 python -m uvicorn maintidoc.api.main:app --port 8000
 ```
 
@@ -15,8 +15,16 @@ Interface : http://127.0.0.1:8000 — Streamlit (ancienne démo) : `streamlit ru
 
 ## Prérequis externes
 
-- **Ollama** : `ollama serve` puis `ollama pull <modèle>` (défaut `qwen3.8:27b`, surchargeable via `OLLAMA_MODEL`)
+- **Ollama** : `ollama serve` puis `ollama pull qwen2.5vl:3b` (Surchargeable via `OLLAMA_MODEL` — voir `.env.example`)
 - **Tesseract** (optionnel, pour l'OCR des images) : binaire `tesseract` dans le PATH
+
+## Sécurité
+
+- `Authorization: Bearer <token>` requis sur tous les endpoints sauf `/api/health` (`AUTH_USERS` = JSON token→{user,role})
+- Rôles : `admin` / `tech` / `viewer` — upload/purge et approbation réservés admin+tech
+- `DOC_ACL` = JSON glob→rôles, filtrage des hits **avant** fusion RRF ; document non listé = refusé
+- Anti prompt-injection sur la question (`status: refused`) + extraits marqués « données non fiables » dans le prompt
+- Audit : `data/logs/security.log` (JSONL)
 
 ## API
 
@@ -24,11 +32,14 @@ Interface : http://127.0.0.1:8000 — Streamlit (ancienne démo) : `streamlit ru
 |---|---|
 | `POST /api/documents` | Upload PDF → indexation Qdrant |
 | `POST /api/parse` | Inventaire PDF sans indexer |
-| `POST /api/query` | Question → graphe LangGraph complet |
+| `POST /api/query` | Question → graphe LangGraph complet (peut retourner `pending_approval`) |
+| `POST /api/query/resume` | `{approved, thread_id\|approval_id}` — crée le ticket si approuvé |
 | `GET /api/retrieve?q=` | Retrieval seul (branches + RRF + rerank) |
 | `GET /api/stats` | Compteurs des collections Qdrant |
-| `GET /api/history` `/api/tickets` | Données des serveurs MCP |
-| `GET /api/health` | Healthcheck |
+| `GET /api/history` `/api/tickets` `/api/tickets/open` | Données des serveurs MCP |
+| `GET /api/equipment` `/api/equipment/{id}/history` | Inventaire + historique SAN |
+| `GET /api/approvals` | Demandes d'approbation |
+| `GET /api/health` | Healthcheck (seul endpoint public) |
 
 ## Modules
 
@@ -38,7 +49,7 @@ Interface : http://127.0.0.1:8000 — Streamlit (ancienne démo) : `streamlit ru
 - `images.py` — CLIP pixels → collection image Qdrant
 - `retrieval.py` — 3 branches, RRF, reranker cross-encoder
 - `generation.py` — prompt citations JSON + validation
-- `graph.py` — StateGraph LangGraph (retrieve→evidence→grade→generate→approval→ticket→history)
+- `graph.py` — StateGraph LangGraph (retrieve→evidence→grade→generate→[reformulate]→approval_request→interrupt→ticket→history)
 - `mcp_servers.py` — 3 serveurs MCP streamable-http (SQLite `data/mcp/`)
 - `mcp_runtime.py` — démarrage threads + `call_tool()`
 - `api/main.py` — FastAPI + `static/index.html`
@@ -46,5 +57,6 @@ Interface : http://127.0.0.1:8000 — Streamlit (ancienne démo) : `streamlit ru
 ## Limites connues
 
 - Qdrant local = **un seul processus** (verrou sur `data/qdrant`) ; ne pas lancer deux API en parallèle
-- L'accord humain MCP est simulé : `request_approval` crée une demande `pending`, résolvable via `resolve_approval`
+- Checkpointer `MemorySaver` : les threads interrompus sont perdus au redémarrage (remplacer par un store persistant)
+- Tokens `AUTH_USERS` en clair — hacher en production
 - `SSLKEYLOGFILE` (Avast) est neutralisé et les ACs système exportés dans `data/cacert_system.pem` au premier import

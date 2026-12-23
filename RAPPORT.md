@@ -1,0 +1,40 @@
+# Rapport MaintiDoc — état au 23/12/2026
+
+## Fait (avec preuves)
+
+| Chantier | État | Preuve |
+|---|---|---|
+| Pipeline RAG complet | **Fait** | FastAPI + LangGraph : retrieval 3 branches (BGE-M3 dense, CLIP image, TF-IDF) → RRF → reranker → Ollama → citations validées |
+| Corpus SAN | **Fait** | 13 PDF fictifs VX-5000 (« DOCUMENT FICTIF »), **100 chunks** indexés dans Qdrant (10→100 après extension) |
+| Validation humaine | **Fait** | `interrupt()` LangGraph : aucun ticket sans approbation ; `POST /api/query/resume` ; approbateur = identité du token, jamais du client. **5/5 tests** |
+| Outils MCP métier | **Fait** | `list_equipment`, `get_equipment_history`, `get_open_tickets`, `create_ticket` (idempotence par clé unique). **12/12 tests** |
+| Boucle de retry | **Fait** | Reformulation + nouvelle recherche bornée à 2 essais. **16/16 tests** cumulés |
+| Reranker multilingue | **Fait** | `mmarco-mMiniLMv2-L12` (FR inclus) ; v2-m3 évalué aussi |
+| Sécurité | **Fait** | Auth Bearer + RBAC (admin/tech/viewer) + ACL documentaire filtrée **avant** fusion RRF + anti-injection (question et document) + audit log JSONL. **29/29 tests** |
+| Perf | **Fait** | `keep_alive=30m` + préchargement modèles : génération 41,7 s → **12,7 s** à chaud ; retrieval froid 251 s → chaud ~12 s |
+| Évaluation retrieval | **Fait** | 46 questions annotées (22 dev / 24 test). **Résultats réels** : sans reranker R@5=0,849 nDCG=0,730 MRR=0,716 ; mmarco 0,919/0,767/0,726 ; v2-m3 0,942/0,834/0,805 (latence 82 s vs 11 s — non retenu sur CPU) |
+| Éval génération (partiel) | **Partiel** | 2/23 questions dev traitées avant arrêt : 2 `answered`, kw 0,67/1,0, citations 100 % vérifiées, ~91 s/question. Reprise automatique implémentée (`results_gen_dev.jsonl`) — **le run complet n'a pas été refait** |
+| Injection réelle (vrai LLM) | **Non fait** | Testée au niveau prompt/construction et via ACL ; le run LLM complet a été interrompu pour la démo |
+| Fine-tuning reranker | **Prêt, non exécuté** | `train.jsonl`/`dev.jsonl` (200 paires, négatifs durs, sans fuite) + `rerank_dev_pool.jsonl` à générer (Qdrant libre requis) + notebook Colab + guide |
+| Bot Telegram | **Fait (non testé live)** | `telegram_bot.py` : texte seul, restreint à `TELEGRAM_ALLOWED_USER_ID`, appelle `/api/query`, gère `oui`/`non` pour les approbations. **Nécessite un token BotFather pour test réel** |
+| Démo 4 scénarios | **Fait** | `demo_check.py` : 401 sans token ✅, question sourcée (4 citations) ✅, question image ✅, ticket pending→approuvé→`TCK-F4166F79` ✅, injection `refused` ✅. Doc interdit viewer : filtré au retrieval (prouvé via `/api/retrieve`), LLM a répondu depuis d'autres docs |
+
+## Partiel / limites
+
+- **PGVector non implémenté** — décision : rester sur Qdrant (à valider avec l'encadrant, l'archi cible mentionne PGVector). Accès isolé dans `langchain_layer.py`.
+- **LLM = qwen2.5vl:3b** (seul modèle installé, VLM). `qwen3.8:27b` configuré par défaut mais **absent** et irréaliste sur 16 Go RAM sans GPU.
+- **MemorySaver** : approvals en attente perdues au restart → remplacement par store persistant + hash des tokens **prévus** (non faits).
+- Tokens `AUTH_USERS` en clair (démo).
+- Streamlit = ancienne démo non rebranchée ; interface active = `static/index.html` + API.
+- Corpus fictif — le vrai manuel SAN reste à fournir.
+
+## Non fait (étape 7)
+
+Docker Compose, MLflow, monitoring, Telegram vocal/vidéo (Mini App WebRTC, faster-whisper, Piper), client StreamPlot final.
+
+## Chiffres à retenir pour la soutenance
+
+- Retrieval : **Recall@5 = 0,919** avec reranker (vs 0,849 sans)
+- Génération : **12,7 s** à chaud, citations **100 % vérifiées** sur l'échantillon traité
+- **0 ticket sans approbation** — prouvé par tests d'interruption LangGraph
+- **29/29 tests** unitaires/intégration verts
