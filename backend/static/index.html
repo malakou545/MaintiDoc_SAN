@@ -5,62 +5,122 @@
 <title>MaintiDoc — Assistant documentaire SAN</title>
 <style>
   body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; }
-  textarea, input[type=text] { width: 100%; padding: .5rem; margin: .3rem 0; }
-  button { padding: .5rem 1rem; cursor: pointer; }
-  .card { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+  textarea, input[type=text], input[type=password] { width: 100%; padding: .5rem; margin: .3rem 0; box-sizing: border-box; }
+  button { padding: .5rem 1rem; cursor: pointer; border: 0; border-radius: 8px; background: #1f6feb; color: #fff; font-weight: 600; }
+  button.ghost { background: #eef2f7; color: #243447; }
+  .card { border: 1px solid #ddd; border-radius: 12px; padding: 1rem; margin: 1rem 0; background: #fff; }
   .muted { color: #666; font-size: .85rem; }
   table { border-collapse: collapse; width: 100%; font-size: .85rem; }
   td, th { border: 1px solid #ddd; padding: .3rem .5rem; text-align: left; }
   .ok { color: green; } .warn { color: #b45309; } .err { color: #b91c1c; }
   pre { background: #f6f6f6; padding: .7rem; overflow-x: auto; }
+  #login { max-width: 420px; margin: 4rem auto; text-align: center; }
+  #login input { text-align: left; }
+  .role-badge { display: inline-block; background: #1f6feb; color: #fff; border-radius: 999px; padding: .2rem .8rem; font-size: .85rem; font-weight: 700; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; }
+  .hidden { display: none !important; }
+  h1 { font-size: 1.6rem; }
 </style>
 </head>
 <body>
-<h1>🗄️ MaintiDoc · Assistant documentaire SAN</h1>
-<p class="muted">RAG multimodal : Qdrant · 3 branches (dense texte, CLIP, TF-IDF) · RRF · reranker · LangGraph · MCP (historique, tickets, approbation). Corpus SAN fictif VX-5000 — réponses sourcées, actions validées par un humain.</p>
 
-<div class="card">
-  <h3>🔐 Token API</h3>
-  <input type="password" id="token" placeholder="Bearer token (ex. demo-tech-token)">
-  <button onclick="saveToken()">Mémoriser</button>
-  <span id="tokstat" class="muted"></span>
+<!-- ===== ÉCRAN DE CONNEXION ===== -->
+<div id="login" class="card">
+  <h1>🗄️ MaintiDoc</h1>
+  <p class="muted">Assistant documentaire SAN — entre ton token d'accès.</p>
+  <input type="password" id="token" placeholder="Token API (Bearer)">
+  <button onclick="login()" style="width:100%">Se connecter</button>
+  <p id="loginerr" class="err"></p>
 </div>
 
-<div class="card">
-  <h3>1. Indexer un manuel PDF</h3>
-  <input type="file" id="pdf" accept=".pdf">
-  <button onclick="upload()">Indexer</button>
-  <span id="upstat" class="muted"></span>
-</div>
+<!-- ===== APPLICATION ===== -->
+<div id="app" class="hidden">
+  <div class="topbar">
+    <div>
+      <h1 style="display:inline">🗄️ MaintiDoc</h1>
+      <span id="who" class="muted"></span>
+    </div>
+    <button class="ghost" onclick="logout()">🚪 Déconnexion</button>
+  </div>
+  <p class="muted">RAG multimodal : Qdrant · 3 branches (dense texte, CLIP, TF-IDF) · RRF · reranker · LangGraph · MCP. Corpus SAN fictif VX-5000 — réponses sourcées, actions validées par un humain.</p>
 
-<div class="card">
-  <h3>2. Question documentaire</h3>
-  <textarea id="q" rows="2">Que faire si le disque d'un slot est en défaillance ?</textarea>
-  <input type="text" id="vq" placeholder="Requête visuelle CLIP (anglais conseillé)">
-  <button onclick="ask()">Demander</button>
-</div>
+  <div class="card">
+    <h3>1. Indexer un manuel PDF</h3>
+    <input type="file" id="pdf" accept=".pdf">
+    <button onclick="upload()">Indexer</button>
+    <span id="upstat" class="muted"></span>
+  </div>
 
-<div class="card">
-  <h3>3. Historique & tickets (MCP)</h3>
-  <button onclick="loadHistory()">Historique</button>
-  <button onclick="loadTickets()">Tickets</button>
-  <button onclick="loadApprovals()">Approbations</button>
-  <pre id="mcpout" class="muted">—</pre>
-</div>
+  <div class="card">
+    <h3>2. ❓ Question documentaire</h3>
+    <textarea id="q" rows="2">Que faire si le disque d'un slot est en défaillance ?</textarea>
+    <input type="text" id="vq" placeholder="Requête visuelle CLIP (anglais conseillé)">
+    <button onclick="ask()">Demander</button>
+  </div>
 
-<div id="out"></div>
+  <div class="card">
+    <h3>3. 📋 Historique &amp; tickets (MCP)</h3>
+    <button onclick="loadHistory()">Historique</button>
+    <button onclick="loadTickets()">Tickets</button>
+    <button onclick="loadApprovals()">Approbations</button>
+    <pre id="mcpout" class="muted">—</pre>
+  </div>
+
+  <div id="out"></div>
+</div>
 
 <script>
-function tok() { return localStorage.getItem('md_token') || document.getElementById('token').value.trim(); }
-function saveToken() {
-  const t = document.getElementById('token').value.trim();
-  if (t) { localStorage.setItem('md_token', t); document.getElementById('tokstat').innerHTML = ' <span class="ok">enregistré</span>'; }
+const SKEY = 'md_session';
+
+function session() {
+  try { return JSON.parse(sessionStorage.getItem(SKEY) || 'null'); }
+  catch (e) { return null; }
 }
+function tok() { const s = session(); return s ? s.token : ''; }
 function authHeaders(extra) {
-  const h = Object.assign({'Authorization': 'Bearer ' + tok()}, extra || {});
-  return h;
+  return Object.assign({'Authorization': 'Bearer ' + tok()}, extra || {});
 }
-document.getElementById('token').value = localStorage.getItem('md_token') || '';
+
+async function apiMe(token) {
+  const r = await fetch('/api/me', {headers: {'Authorization': 'Bearer ' + token}});
+  if (!r.ok) return null;
+  return r.json();
+}
+
+async function login() {
+  const t = document.getElementById('token').value.trim();
+  const err = document.getElementById('loginerr');
+  err.textContent = '';
+  if (!t) { err.textContent = 'Token requis'; return; }
+  const me = await apiMe(t);
+  if (!me) { err.textContent = 'Token invalide ou API injoignable'; return; }
+  sessionStorage.setItem(SKEY, JSON.stringify({token: t, user: me.user, role: me.role}));
+  showApp();
+}
+
+function logout() {
+  sessionStorage.removeItem(SKEY);
+  location.reload();
+}
+
+function showApp() {
+  const s = session();
+  document.getElementById('login').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  document.getElementById('who').innerHTML =
+    ' — connecté en tant que <b>' + s.user + '</b> ' +
+    '<span class="role-badge">' + s.role + '</span>';
+}
+
+// Session existante → vérification puis affichage direct
+(async function boot() {
+  const s = session();
+  if (s && s.token) {
+    const me = await apiMe(s.token);
+    if (me) { sessionStorage.setItem(SKEY, JSON.stringify({token: s.token, user: me.user, role: me.role})); showApp(); return; }
+    sessionStorage.removeItem(SKEY);
+  }
+})();
 
 async function upload() {
   const f = document.getElementById('pdf').files[0];
@@ -115,6 +175,8 @@ async function ask() {
   html += '</div>';
   out.innerHTML = html;
 }
+
+document.getElementById('token').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
 </script>
 </body>
 </html>

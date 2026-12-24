@@ -254,6 +254,12 @@ def approvals(limit: int = 20, identity: dict = Depends(get_identity)):
     return {"approvals": call_tool("approval", "list_approvals", {"limit": limit})}
 
 
+@app.get("/api/me")
+def me(identity: dict = Depends(get_identity)):
+    """Identité de l'utilisateur authentifié (user + role)."""
+    return {'user': identity['user'], 'role': identity['role']}
+
+
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
