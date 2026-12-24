@@ -151,6 +151,7 @@ if send:
 
 with st.expander("🩺 Santé API"):
     try:
-        st.json(urllib.request.urlopen(API + "/api/health", timeout=5).read())
+        st.json(json.loads(
+            urllib.request.urlopen(API + "/api/health", timeout=5).read()))
     except Exception as ex:
         st.error(f"API injoignable : {ex}")
