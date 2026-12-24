@@ -24,6 +24,9 @@ ne sont pas notables automatiquement et restent `non évaluée`).
 | table | 4 | 3 | 0 | 1 | 0 |
 | error_code | 11 | 7 | 0 | 4 | 0 |
 | procedure | 5 | 0 | 4 | 1 | 0 |
+
+(d05, d18, t04, t10 partielles ; **t19 fausse** — « comment exporter le
+journal d'événements ? »)
 | ambiguous | 2 | 0 | 0 | 0 | 2 |
 | unanswerable | 2 | 0 | 0 | 0 | 2 |
 | image | 1 | 0 | 0 | 0 | 1 |
@@ -46,9 +49,11 @@ Répartition des `type_erreur` (16 réponses fausses + 6 partielles concernées)
    Le test est plus dur (davantage de questions `text` génériques et de
    `procedure`) — pas de sur-apprentissage mesurable à ce stade, mais
    l'écart doit être communiqué honnêtement.
-2. **Procédures systématiquement partielles** (4/5) : les réponses
-   multi-étapes sont tronquées ou incomplètes — limite connue du
-   `num_predict=600` et du contexte 6000 caractères.
+2. **Procédures jamais justes** (0/5) : 4 partielles et 1 fausse (t19).
+   Les réponses multi-étapes sont incomplètes ou erronées. Aucune cause
+   n'est attribuée ici : la troncature à 300 caractères ne concerne que
+   l'export des résultats d'évaluation (`run_gen_eval.py`), pas le
+   pipeline de génération.
 3. **Codes d'erreur corrects à 64 %** (7/11) : le corpus d'erreurs SAN-E…
    est bien indexé et exploité quand la bonne page est récupérée.
 4. **Questions ambiguës/non répondables** : non évaluées ici, mais le
@@ -61,8 +66,6 @@ Répartition des `type_erreur` (16 réponses fausses + 6 partielles concernées)
 
 ## Cohérence avec les métriques automatiques
 
-- `keyword_accuracy` automatique : **0,4417** — cohérent avec les 45 % de
-  verdicts `juste` (les deux mesures capturent la même réalité).
 - `citations vérifiées` : **100 %** — les citations sont toujours des
   `(id, page)` présents dans les preuves ; cela ne garantit pas que la
   citation *soutient* l'affirmation (rappelé dans `uncertainties`).
