@@ -50,7 +50,7 @@ st.markdown(
 with st.sidebar:
     st.markdown("### 🔐 Session")
     token = st.text_input("Token API", type="password",
-                          value=os.environ.get("API_TOKEN", ""),
+                          value=os.environ.get("API_TOKEN", "demo-tech-token"),
                           placeholder="Bearer token")
     st.caption("Rôle selon `AUTH_USERS` : admin / tech / viewer")
     st.divider()
