@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>MaintiDoc — Documentation médicale</title>
+<title>MaintiDoc — Assistant documentaire SAN</title>
 <style>
   body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; }
   textarea, input[type=text] { width: 100%; padding: .5rem; margin: .3rem 0; }
@@ -16,8 +16,15 @@
 </style>
 </head>
 <body>
-<h1>MaintiDoc · Assistant documentaire médical</h1>
-<p class="muted">RAG multimodal : Qdrant · 3 branches (dense texte, CLIP, TF-IDF) · RRF · reranker · LangGraph · MCP (historique, tickets, approbation). Informatif uniquement — ne remplace pas l'avis d'un professionnel de santé.</p>
+<h1>🗄️ MaintiDoc · Assistant documentaire SAN</h1>
+<p class="muted">RAG multimodal : Qdrant · 3 branches (dense texte, CLIP, TF-IDF) · RRF · reranker · LangGraph · MCP (historique, tickets, approbation). Corpus SAN fictif VX-5000 — réponses sourcées, actions validées par un humain.</p>
+
+<div class="card">
+  <h3>🔐 Token API</h3>
+  <input type="password" id="token" placeholder="Bearer token (ex. demo-tech-token)">
+  <button onclick="saveToken()">Mémoriser</button>
+  <span id="tokstat" class="muted"></span>
+</div>
 
 <div class="card">
   <h3>1. Indexer un manuel PDF</h3>
@@ -28,7 +35,7 @@
 
 <div class="card">
   <h3>2. Question documentaire</h3>
-  <textarea id="q" rows="2">Quelles sont les contre-indications du médicament décrit dans la notice ?</textarea>
+  <textarea id="q" rows="2">Que faire si le disque d'un slot est en défaillance ?</textarea>
   <input type="text" id="vq" placeholder="Requête visuelle CLIP (anglais conseillé)">
   <button onclick="ask()">Demander</button>
 </div>
@@ -44,12 +51,23 @@
 <div id="out"></div>
 
 <script>
+function tok() { return localStorage.getItem('md_token') || document.getElementById('token').value.trim(); }
+function saveToken() {
+  const t = document.getElementById('token').value.trim();
+  if (t) { localStorage.setItem('md_token', t); document.getElementById('tokstat').innerHTML = ' <span class="ok">enregistré</span>'; }
+}
+function authHeaders(extra) {
+  const h = Object.assign({'Authorization': 'Bearer ' + tok()}, extra || {});
+  return h;
+}
+document.getElementById('token').value = localStorage.getItem('md_token') || '';
+
 async function upload() {
   const f = document.getElementById('pdf').files[0];
   if (!f) return alert('Choisissez un PDF');
   const fd = new FormData(); fd.append('file', f);
   document.getElementById('upstat').textContent = ' indexation…';
-  const r = await fetch('/api/documents', {method:'POST', body: fd});
+  const r = await fetch('/api/documents', {method:'POST', body: fd, headers: authHeaders()});
   const j = await r.json();
   document.getElementById('upstat').innerHTML = r.ok
     ? ' <span class="ok">OK — ' + JSON.stringify(j) + '</span>'
@@ -57,7 +75,7 @@ async function upload() {
 }
 
 async function mcpGet(url) {
-  const r = await fetch(url);
+  const r = await fetch(url, {headers: authHeaders()});
   const j = await r.json();
   return JSON.stringify(j, null, 2);
 }
@@ -71,7 +89,8 @@ async function loadApprovals() { document.getElementById('mcpout').textContent =
 async function ask() {
   const out = document.getElementById('out');
   out.innerHTML = '<div class="card">Traitement…</div>';
-  const r = await fetch('/api/query', {method:'POST', headers:{'Content-Type':'application/json'},
+  const r = await fetch('/api/query', {method:'POST',
+    headers: authHeaders({'Content-Type':'application/json'}),
     body: JSON.stringify({question: document.getElementById('q').value,
                           visual_query: document.getElementById('vq').value || null})});
   const j = await r.json();
