@@ -1,4 +1,4 @@
-"""Bot Telegram MaintiDoc — version texte simple (démo).
+"""Bot Telegram MaintiDoc — interface soignée (HTML + emojis).
 
 Appelle l'API FastAPI locale. Restreint à un seul identifiant Telegram.
 Zéro dépendance externe : urllib + Bot API getUpdates (long polling).
@@ -15,6 +15,7 @@ l'approval_id et attend "oui"/"non" en message suivant pour /api/query/resume.
 """
 from __future__ import annotations
 
+import html
 import json
 import os
 import sys
@@ -58,17 +59,22 @@ def api(path: str, body: dict) -> tuple[int, dict]:
         return e.code, {"detail": e.read()[:300].decode("utf-8", "replace")}
 
 
-def send(chat_id: int, text: str):
+def send(chat_id: int, text: str, parse_html: bool = True):
     # Telegram : 4096 caractères max par message
     for i in range(0, len(text), 4000):
-        tg("sendMessage", chat_id=chat_id, text=text[i:i + 4000])
+        params = {"chat_id": chat_id, "text": text[i:i + 4000]}
+        if parse_html:
+            params["parse_mode"] = "HTML"
+            params["disable_web_page_preview"] = "true"
+        tg("sendMessage", **params)
 
 
 def send_typing(chat_id: int) -> int | None:
     """Accusé de réception immédiat ; retourne message_id pour édition."""
     try:
         r = tg("sendMessage", chat_id=chat_id,
-               text="⏳ Recherche en cours… (peut prendre 1-3 min)")
+               text="⏳ <b>Recherche en cours…</b>\n<i>peut prendre 1-3 min</i>",
+               parse_mode="HTML")
         return (r.get("result") or {}).get("message_id")
     except Exception:
         return None
@@ -78,8 +84,9 @@ def edit(chat_id: int, message_id: int | None, text: str):
     """Remplace le message d'attente par la réponse ; sinon envoie."""
     if message_id:
         try:
-            tg("editMessageText", chat_id=chat_id,
-               message_id=message_id, text=text[:4000])
+            tg("editMessageText", chat_id=chat_id, message_id=message_id,
+               text=text[:4000], parse_mode="HTML",
+               disable_web_page_preview=True)
             if len(text) <= 4000:
                 return
         except Exception:
@@ -87,20 +94,65 @@ def edit(chat_id: int, message_id: int | None, text: str):
     send(chat_id, text)
 
 
+STATUS_META = {
+    "answered": ("✅ Répondu", "#1f9d6b"),
+    "pending_approval": ("⏳ Validation requise", "#e8960f"),
+    "needs_clarification": ("❓ Précision demandée", "#5b6ee1"),
+    "refused": ("🚫 Refusé", "#d64545"),
+    "error": ("⚠️ Erreur", "#d64545"),
+}
+
+WELCOME = (
+    "🗄️ <b>MaintiDoc</b> — assistant documentaire SAN\n\n"
+    "Pose-moi une question sur les baies <b>VX-5000</b>, les codes "
+    "<b>SAN-E…</b>, les procédures… Je réponds avec des <b>sources</b> "
+    "vérifiables.\n\n"
+    "📷 Tu peux aussi envoyer une <b>photo</b> (schéma, plaque, écran).\n"
+    "🛡️ Toute action à impact demande <b>ta validation</b> "
+    "(<code>oui</code>/<code>non</code>).\n\n"
+    "<i>Corpus : documentation SAN fictive de démonstration.</i>")
+
+
+def _esc(s) -> str:
+    return html.escape(str(s), quote=False)
+
+
 def fmt_answer(res: dict) -> str:
     status = res.get("status", "?")
+    label, color = STATUS_META.get(status, (f"ℹ️ {status}", "#888888"))
     ans = res.get("answer") or {}
     text = ans.get("answer", "") if isinstance(ans, dict) else str(ans)
     cites = ans.get("citations_verified", ans.get("citations", []))
-    refs = ", ".join(f"{c.get('document', '?')} p.{c.get('page', '?')}"
-                     for c in cites if isinstance(c, dict)) or "aucune"
-    out = f"[{status}]\n{text}\n\nSources : {refs}"
+
+    lines = [
+        f"<b>{label}</b>",
+        "",
+        _esc(text),
+    ]
+
+    if cites:
+        refs = []
+        for c in cites:
+            if isinstance(c, dict):
+                cit = c.get("citation", c)
+                refs.append(f"• <code>{_esc(cit.get('id', '?'))}</code> "
+                            f"p.{_esc(cit.get('page', '?'))}")
+        if refs:
+            lines += ["", "📚 <b>Sources</b>", *refs]
+
+    unc = ans.get("uncertainties") if isinstance(ans, dict) else None
+    if unc:
+        lines += ["", "⚠️ " + "<br>⚠️ ".join(_esc(u) for u in unc)]
+
     if status == "pending_approval":
-        appr = res.get("approval") or {}
-        out += (f"\n\nAction soumise à validation. approval_id="
-                f"{res.get('approval_id') or appr.get('id')} — "
-                "répondez 'oui' pour approuver ou 'non' pour rejeter.")
-    return out
+        aid = res.get("approval_id") or (res.get("approval") or {}).get("id")
+        lines += [
+            "",
+            "🛡️ <b>Action à impact</b> — en attente de ta décision "
+            f"(<code>{_esc(aid or '?')}</code>)",
+            "Réponds <b>oui</b> pour approuver ou <b>non</b> pour rejeter.",
+        ]
+    return "\n".join(lines)
 
 
 def fetch_photo_b64(msg: dict) -> str | None:
@@ -125,9 +177,12 @@ def fetch_photo_b64(msg: dict) -> str | None:
 
 def handle(msg: dict):
     chat_id = msg["chat"]["id"]
-    user_id = str(msg["from"]["id"])
     text = (msg.get("text") or msg.get("caption") or "").strip()
     has_photo = bool(msg.get("photo"))
+
+    if text in ("/start", "/help", "start", "aide"):
+        send(chat_id, WELCOME)
+        return
     if not text and not has_photo:
         return
     image_b64 = fetch_photo_b64(msg) if has_photo else None
@@ -181,7 +236,8 @@ def main():
             try:
                 handle(msg)
             except Exception as ex:
-                send(msg["chat"]["id"], f"Erreur : {type(ex).__name__}: {ex}")
+                send(msg["chat"]["id"],
+                     f"⚠️ Erreur : {_esc(type(ex).__name__)}")
 
 
 if __name__ == "__main__":
