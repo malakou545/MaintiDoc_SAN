@@ -38,12 +38,12 @@
 | 2. Bot Telegram live | **Partiel** | @SanSageBot en ligne : question→réponse testée, photos supportées ; flux ticket `oui`/`non` en cours de test avec l'utilisateur |
 | 3. MLflow | **Fait** | `eval/mlflow_log.py` : 4 runs réels dans `maintidoc-retrieval-eval`, `mlflow ui` vérifié (HTTP 200) ; 29/29 tests |
 | 4. `/api/metrics` | **Fait** | latence moy/max, erreurs 5xx/4xx, événements sécurité, refus — admin only ; vérifié en réel |
-| 5. Docker Compose | **Non démarré** | `Dockerfile` + `docker-compose.yml` validés (`compose config`) ; daemon arrêté + disque/RAM insuffisants → pas de démarrage réel revendiqué |
+| 5. Docker Compose | **Fait** | `docker compose up -d api` **démarré réellement** : image 4,97 Go (torch CPU-only), API conteneur répond 200, question SAN réelle → `answered` + 6 citations vérifiées via Ollama hôte (`host.docker.internal`). Corpus partagé par bind mount `./backend/data` ; `pydantic-settings` ajouté, `mcp<2` pinné, `models/`+`static/` copiés dans l'image. Limite : Tesseract absent du conteneur → OCR désactivé en mode Docker |
 | 6. Docs | **Fait** | README, backend/README, ce rapport, slides |
 
 ## Non fait (reste)
 
-Docker démarré réellement, éval LLM complète (reprise auto dispo — nécessite l'API arrêtée, Qdrant mono-process), vocal/vidéo Telegram, test streamlit live.
+Docker démarré ✅ (voir tableau), éval LLM complète (reprise auto — 7/23 faites), vocal/vidéo Telegram, test streamlit live, Tesseract dans l'image Docker.
 
 ## Chiffres à retenir pour la soutenance
 

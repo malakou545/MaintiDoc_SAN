@@ -18,7 +18,8 @@ services:
       MCP_DATA_DIR: /app/data/mcp
       SECURITY_LOG: /app/data/logs/security.log
     volumes:
-      - maintidoc-data:/app/data
+      # Bind mount : réutilise le corpus Qdrant, MCP, logs et tessdata locaux
+      - ./backend/data:/app/data
       - hf-cache:/models/hf
     restart: unless-stopped
 
@@ -39,5 +40,4 @@ services:
     restart: unless-stopped
 
 volumes:
-  maintidoc-data:
   hf-cache:

@@ -14,10 +14,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
+# Torch CPU-only : évite les wheels CUDA (~3 Go inutiles sur machine sans GPU)
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY maintidoc ./maintidoc
 COPY eval ./eval
+COPY models ./models
+COPY static ./static
 
 # Données persistées via volumes docker-compose (qdrant, mcp, logs)
 VOLUME ["/app/data"]

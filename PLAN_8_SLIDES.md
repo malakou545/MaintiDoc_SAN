@@ -38,7 +38,7 @@ Mentionner : FastAPI unique, clients = interface web / Telegram.
 - Fine-tuning reranker **réalisé** sur Colab (T4) : pool d'éval réel sans fuite train/test, modèle exporté et évalué en local.
 
 ## Slide 7 — Déploiement & suite
-- Fait : API FastAPI, interface web, bot Telegram live (texte + photo, restreint à un user id), checkpointer SQLite persistant, tokens hachés SHA-256, MLflow (4 runs d'éval), `/api/metrics`, Dockerfile + compose (validés, non démarrés).
+- Fait : API FastAPI, interface web, bot Telegram live (texte + photo, restreint à un user id), checkpointer SQLite persistant, tokens hachés SHA-256, MLflow (4 runs d'éval), `/api/metrics`, Dockerfile + compose **démarrés et testés** (image 4,97 Go, torch CPU, question réelle → réponse sourcée).
 - Suite : démarrage Docker réel, store MLflow serveur, vocal/vidéo Telegram (whisper/Piper), Streamlit rebranché.
 
 ## Slide 8 — Conclusion

@@ -16,8 +16,9 @@ langchain-qdrant>=0.2
 langchain-ollama>=0.3
 langgraph>=0.2
 # Serveurs MCP locaux (historique, tickets, accord humain)
-mcp>=1.10
+mcp>=1.10,<2
 # OCR optionnel (nécessite le binaire tesseract installé)
 pytesseract>=0.3.10
 langgraph-checkpoint-sqlite
 mlflow
+pydantic-settings>=2.5
