@@ -29,7 +29,8 @@ Mentionner : FastAPI unique, clients = interface web / Telegram.
 
 ## Slide 5 — Évaluation & limites mesurées
 - Tableau : sans reranker / mmarco / **mmarco fine-tuné (Colab)** / v2-m3 — fine-tuné : R@5=0,907, nDCG=0,790, MRR=0,759, 6,9 s (v2-m3 écarté : 82 s/question sur CPU).
-- Limites honnêtes : corpus fictif, LLM 3B (petit), Qdrant local mono-process, éval génération partielle (2/23).
+- Limites honnêtes : corpus fictif, LLM 3B (petit), Qdrant local mono-process.
+- **Exactitude mesurée** (correction humaine, 46 questions) : 18 juste / 6 partielle / 16 fausse ; dev 60 % vs test 30 % de justes strictes ; procédures souvent partielles ; 16 erreurs à investiguer (retrieval vs génération).
 
 ## Slide 6 — Choix techniques & compromis
 - Qdrant conservé (PGVector envisagé — à arbitrer avec l'encadrant).
