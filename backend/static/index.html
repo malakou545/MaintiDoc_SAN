@@ -2,34 +2,167 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MaintiDoc — Assistant documentaire SAN</title>
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; }
-  textarea, input[type=text], input[type=password] { width: 100%; padding: .5rem; margin: .3rem 0; box-sizing: border-box; }
-  button { padding: .5rem 1rem; cursor: pointer; border: 0; border-radius: 8px; background: #1f6feb; color: #fff; font-weight: 600; }
-  button.ghost { background: #eef2f7; color: #243447; }
-  .card { border: 1px solid #ddd; border-radius: 12px; padding: 1rem; margin: 1rem 0; background: #fff; }
-  .muted { color: #666; font-size: .85rem; }
-  table { border-collapse: collapse; width: 100%; font-size: .85rem; }
-  td, th { border: 1px solid #ddd; padding: .3rem .5rem; text-align: left; }
-  .ok { color: green; } .warn { color: #b45309; } .err { color: #b91c1c; }
-  pre { background: #f6f6f6; padding: .7rem; overflow-x: auto; }
-  #login { max-width: 420px; margin: 4rem auto; text-align: center; }
-  #login input { text-align: left; }
-  .role-badge { display: inline-block; background: #1f6feb; color: #fff; border-radius: 999px; padding: .2rem .8rem; font-size: .85rem; font-weight: 700; }
-  .topbar { display: flex; justify-content: space-between; align-items: center; }
+  :root {
+    --bg: #0a0f1e;
+    --bg2: #0f1729;
+    --card: rgba(21, 30, 55, .72);
+    --border: rgba(94, 140, 255, .18);
+    --txt: #e6ecf7;
+    --muted: #8fa0c0;
+    --accent: #38bdf8;
+    --accent2: #6366f1;
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --err: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    margin: 0; min-height: 100vh; color: var(--txt);
+    background:
+      radial-gradient(900px 500px at 85% -10%, rgba(99,102,241,.22), transparent 60%),
+      radial-gradient(700px 420px at -10% 30%, rgba(56,189,248,.14), transparent 60%),
+      linear-gradient(180deg, var(--bg), var(--bg2));
+    background-attachment: fixed;
+  }
+  /* grille animée en fond */
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .5;
+    background-image:
+      linear-gradient(rgba(94,140,255,.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(94,140,255,.05) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(ellipse at 50% 0%, #000 30%, transparent 75%);
+    animation: gridDrift 30s linear infinite;
+  }
+  @keyframes gridDrift { to { background-position: 0 44px, 44px 0; } }
+
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 2rem 1rem 4rem; position: relative; }
+
+  /* ---------- LOGIN ---------- */
+  #login {
+    max-width: 420px; margin: 8vh auto 0; text-align: center;
+    background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+    padding: 2.2rem 2rem; backdrop-filter: blur(12px);
+    box-shadow: 0 20px 60px rgba(0,0,0,.45);
+    animation: popIn .6s cubic-bezier(.2,1.4,.4,1) both;
+  }
+  #login .logo {
+    font-size: 3rem; display: inline-block;
+    animation: float 3s ease-in-out infinite;
+    filter: drop-shadow(0 0 18px rgba(56,189,248,.6));
+  }
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+  #login h1 {
+    margin: .4rem 0 .2rem; font-size: 1.9rem; letter-spacing: .5px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2), #a78bfa);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  @keyframes popIn { from { opacity:0; transform: translateY(24px) scale(.96); } }
+  @keyframes fadeUp { from { opacity:0; transform: translateY(14px); } }
+
+  /* ---------- CHAMPS & BOUTONS ---------- */
+  input[type=text], input[type=password], textarea {
+    width: 100%; padding: .65rem .9rem; margin: .35rem 0;
+    background: rgba(10,16,32,.8); color: var(--txt);
+    border: 1px solid var(--border); border-radius: 12px;
+    font-size: .95rem; font-family: inherit;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  input:focus, textarea:focus {
+    outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(56,189,248,.15);
+  }
+  button {
+    padding: .6rem 1.2rem; cursor: pointer; border: 0; border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff; font-weight: 700; font-size: .9rem; font-family: inherit;
+    transition: transform .15s, box-shadow .2s, filter .2s;
+    box-shadow: 0 4px 14px rgba(56,189,248,.25);
+  }
+  button:hover { transform: translateY(-2px); filter: brightness(1.1); box-shadow: 0 8px 22px rgba(56,189,248,.35); }
+  button:active { transform: translateY(0); }
+  button:disabled { opacity: .5; cursor: wait; transform: none; }
+  button.ghost {
+    background: rgba(148,163,184,.12); color: var(--txt);
+    border: 1px solid var(--border); box-shadow: none;
+  }
+  button.ghost:hover { background: rgba(148,163,184,.2); }
+
+  /* ---------- APP ---------- */
+  .topbar {
+    display: flex; justify-content: space-between; align-items: center;
+    animation: fadeUp .5s ease both;
+  }
+  .topbar h1 { font-size: 1.5rem; margin: 0; display: inline; }
+  .topbar .logo-sm { font-size: 1.6rem; display: inline-block; animation: float 3s ease-in-out infinite; }
+  .role-badge {
+    display: inline-block; margin-left: .5rem; padding: .2rem .8rem;
+    border-radius: 999px; font-size: .78rem; font-weight: 700;
+    background: linear-gradient(135deg, var(--accent2), #8b5cf6);
+    box-shadow: 0 0 12px rgba(139,92,246,.4);
+    animation: popIn .4s ease both;
+  }
+  .muted { color: var(--muted); font-size: .85rem; }
   .hidden { display: none !important; }
-  h1 { font-size: 1.6rem; }
+  .err { color: var(--err); }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 18px; padding: 1.2rem 1.4rem; margin: 1rem 0;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 34px rgba(0,0,0,.35);
+    animation: fadeUp .5s ease both;
+    transition: border-color .25s, transform .25s;
+  }
+  .card:hover { border-color: rgba(56,189,248,.35); }
+  .card h3 { margin: 0 0 .8rem; font-size: 1.02rem; display: flex; align-items: center; gap: .5rem; }
+  .card h3 .ic { font-size: 1.2rem; }
+  .card h4 { margin: 1rem 0 .4rem; color: var(--accent); font-size: .9rem; text-transform: uppercase; letter-spacing: .08em; }
+
+  .steps { display: flex; gap: .6rem; flex-wrap: wrap; margin-bottom: .4rem; }
+  .steps span {
+    font-size: .75rem; color: var(--muted); background: rgba(148,163,184,.1);
+    padding: .25rem .7rem; border-radius: 999px; border: 1px solid var(--border);
+  }
+
+  table { border-collapse: collapse; width: 100%; font-size: .82rem; }
+  td, th { border: 1px solid var(--border); padding: .35rem .55rem; text-align: left; }
+  th { color: var(--accent); background: rgba(56,189,248,.07); }
+  tr:hover td { background: rgba(56,189,248,.05); }
+
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .err { color: var(--err); }
+  pre {
+    background: rgba(5,10,22,.85); border: 1px solid var(--border);
+    padding: .8rem; overflow-x: auto; border-radius: 12px;
+    font-size: .8rem; color: #b7c6e2;
+  }
+  .spin { display: inline-block; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .pulse-dot {
+    display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+    background: var(--ok); margin-right: .4rem;
+    box-shadow: 0 0 8px var(--ok);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1; transform:scale(1)} 50%{opacity:.4; transform:scale(.75)} }
+  .status-line { display:flex; align-items:center; gap:.5rem; }
+  .typed { border-left: 3px solid var(--accent); padding-left: .7rem; }
 </style>
 </head>
 <body>
+<div class="wrap">
 
 <!-- ===== ÉCRAN DE CONNEXION ===== -->
 <div id="login" class="card">
-  <h1>🗄️ MaintiDoc</h1>
+  <span class="logo">🗄️</span>
+  <h1>MaintiDoc</h1>
   <p class="muted">Assistant documentaire SAN — entre ton token d'accès.</p>
-  <input type="password" id="token" placeholder="Token API (Bearer)">
-  <button onclick="login()" style="width:100%">Se connecter</button>
+  <input type="password" id="token" placeholder="🔑 Token API (Bearer)">
+  <button onclick="login()" style="width:100%">⚡ Se connecter</button>
   <p id="loginerr" class="err"></p>
 </div>
 
@@ -37,32 +170,41 @@
 <div id="app" class="hidden">
   <div class="topbar">
     <div>
-      <h1 style="display:inline">🗄️ MaintiDoc</h1>
+      <span class="logo-sm">🗄️</span>
+      <h1>MaintiDoc</h1>
       <span id="who" class="muted"></span>
     </div>
     <button class="ghost" onclick="logout()">🚪 Déconnexion</button>
   </div>
-  <p class="muted">RAG multimodal : Qdrant · 3 branches (dense texte, CLIP, TF-IDF) · RRF · reranker · LangGraph · MCP. Corpus SAN fictif VX-5000 — réponses sourcées, actions validées par un humain.</p>
+
+  <div class="steps">
+    <span>🔎 Qdrant · 3 branches</span>
+    <span>🔀 RRF + reranker</span>
+    <span>🧠 LangGraph</span>
+    <span>🛠️ MCP · approbation humaine</span>
+  </div>
+  <p class="muted">Corpus SAN fictif VX-5000 — réponses sourcées, actions validées par un humain. <span class="pulse-dot"></span>API en ligne</p>
 
   <div class="card">
-    <h3>1. Indexer un manuel PDF</h3>
+    <h3><span class="ic">📥</span> Indexer un manuel PDF</h3>
     <input type="file" id="pdf" accept=".pdf">
-    <button onclick="upload()">Indexer</button>
+    <button onclick="upload()">⬆️ Indexer</button>
     <span id="upstat" class="muted"></span>
   </div>
 
   <div class="card">
-    <h3>2. ❓ Question documentaire</h3>
+    <h3><span class="ic">❓</span> Question documentaire</h3>
     <textarea id="q" rows="2">Que faire si le disque d'un slot est en défaillance ?</textarea>
-    <input type="text" id="vq" placeholder="Requête visuelle CLIP (anglais conseillé)">
-    <button onclick="ask()">Demander</button>
+    <input type="text" id="vq" placeholder="🖼️ Requête visuelle CLIP (anglais conseillé)">
+    <button id="askbtn" onclick="ask()">🚀 Demander</button>
   </div>
 
   <div class="card">
-    <h3>3. 📋 Historique &amp; tickets (MCP)</h3>
-    <button onclick="loadHistory()">Historique</button>
-    <button onclick="loadTickets()">Tickets</button>
-    <button onclick="loadApprovals()">Approbations</button>
+    <h3><span class="ic">📋</span> Historique &amp; tickets (MCP)</h3>
+    <button class="ghost" onclick="loadHistory()">🕘 Historique</button>
+    <button class="ghost" onclick="loadTickets()">🎫 Tickets</button>
+    <button class="ghost" onclick="loadApprovals()">✅ Approbations</button>
+    <button class="ghost" onclick="loadTraces()">🧬 Trajectoires</button>
     <pre id="mcpout" class="muted">—</pre>
   </div>
 
@@ -91,9 +233,10 @@ async function login() {
   const t = document.getElementById('token').value.trim();
   const err = document.getElementById('loginerr');
   err.textContent = '';
-  if (!t) { err.textContent = 'Token requis'; return; }
+  if (!t) { err.textContent = '🔑 Token requis'; return; }
+  err.innerHTML = '<span class="spin">⏳</span> Vérification…';
   const me = await apiMe(t);
-  if (!me) { err.textContent = 'Token invalide ou API injoignable'; return; }
+  if (!me) { err.textContent = '❌ Token invalide ou API injoignable'; return; }
   sessionStorage.setItem(SKEY, JSON.stringify({token: t, user: me.user, role: me.role}));
   showApp();
 }
@@ -124,14 +267,14 @@ function showApp() {
 
 async function upload() {
   const f = document.getElementById('pdf').files[0];
-  if (!f) return alert('Choisissez un PDF');
+  if (!f) return alert('📄 Choisissez un PDF');
   const fd = new FormData(); fd.append('file', f);
-  document.getElementById('upstat').textContent = ' indexation…';
+  document.getElementById('upstat').innerHTML = ' <span class="spin">⏳</span> indexation…';
   const r = await fetch('/api/documents', {method:'POST', body: fd, headers: authHeaders()});
   const j = await r.json();
   document.getElementById('upstat').innerHTML = r.ok
-    ? ' <span class="ok">OK — ' + JSON.stringify(j) + '</span>'
-    : ' <span class="err">' + JSON.stringify(j) + '</span>';
+    ? ' <span class="ok">✅ OK — ' + JSON.stringify(j) + '</span>'
+    : ' <span class="err">❌ ' + JSON.stringify(j) + '</span>';
 }
 
 async function mcpGet(url) {
@@ -145,38 +288,56 @@ async function loadTickets() { document.getElementById('mcpout').textContent = '
   document.getElementById('mcpout').textContent = await mcpGet('/api/tickets?limit=20'); }
 async function loadApprovals() { document.getElementById('mcpout').textContent = '…';
   document.getElementById('mcpout').textContent = await mcpGet('/api/approvals?limit=20'); }
+async function loadTraces() { document.getElementById('mcpout').textContent = '…';
+  document.getElementById('mcpout').textContent = await mcpGet('/api/traces?limit=40'); }
 
 async function ask() {
   const out = document.getElementById('out');
-  out.innerHTML = '<div class="card">Traitement…</div>';
-  const r = await fetch('/api/query', {method:'POST',
-    headers: authHeaders({'Content-Type':'application/json'}),
-    body: JSON.stringify({question: document.getElementById('q').value,
-                          visual_query: document.getElementById('vq').value || null})});
-  const j = await r.json();
-  if (!r.ok) { out.innerHTML = '<div class="card err">' + JSON.stringify(j) + '</div>'; return; }
-  const a = j.answer || {};
-  let html = '<div class="card"><h3>Réponse</h3><p>' + (a.answer||'') + '</p>';
-  html += '<p class="muted">statut: ' + (j.status||a.status||'') +
-          (j.approval_id ? ' · approbation: ' + j.approval_id : '') +
-          (j.ticket_id ? ' · ticket: ' + j.ticket_id : '') + '</p>';
-  if (a.citations_verified) {
-    html += '<h4>Citations</h4><ul>' + a.citations_verified.map(c =>
-      '<li class="' + (c.verified?'ok':'err') + '">' + JSON.stringify(c.citation) +
-      (c.verified?' ✓':' ✗ non vérifiable') + '</li>').join('') + '</ul>';
+  const btn = document.getElementById('askbtn');
+  btn.disabled = true;
+  out.innerHTML = '<div class="card"><span class="spin">⏳</span> <b>Traitement…</b> <span class="muted">retrieval → rerank → génération (peut prendre ~1 min)</span></div>';
+  try {
+    const r = await fetch('/api/query', {method:'POST',
+      headers: authHeaders({'Content-Type':'application/json'}),
+      body: JSON.stringify({question: document.getElementById('q').value,
+                            visual_query: document.getElementById('vq').value || null})});
+    const j = await r.json();
+    if (!r.ok) { out.innerHTML = '<div class="card err">❌ ' + JSON.stringify(j) + '</div>'; return; }
+    const a = j.answer || {};
+    const icon = {answered:'✅', needs_clarification:'❓', refused:'🛡️', pending_approval:'⏸️'}[j.status||a.status] || '💬';
+    let html = '<div class="card"><h3><span class="ic">' + icon + '</span> Réponse</h3><p>' + (a.answer||'') + '</p>';
+    html += '<p class="muted status-line">statut: <b>' + (j.status||a.status||'') + '</b>' +
+            (j.approval_id ? ' · 🆔 approbation: ' + j.approval_id : '') +
+            (j.ticket_id ? ' · 🎫 ticket: ' + j.ticket_id : '') +
+            (j.thread_id ? ' · 🧬 trace: ' + j.thread_id.slice(0,12) + '…' : '') + '</p>';
+    if (j.status === 'pending_approval') {
+      html += '<p class="warn">⏸️ Action soumise à approbation humaine. Utilise /api/query/resume pour continuer.</p>';
+    }
+    if (a.citations_verified) {
+      html += '<h4>📎 Citations</h4><ul>' + a.citations_verified.map(c =>
+        '<li class="' + (c.verified?'ok':'err') + '">' + JSON.stringify(c.citation) +
+        (c.verified?' ✓':' ✗ non vérifiable') + '</li>').join('') + '</ul>';
+    }
+    if (a.uncertainties && a.uncertainties.length) html += '<h4>⚠️ Incertitudes</h4><ul>' +
+      a.uncertainties.map(u=>'<li class="warn">'+u+'</li>').join('') + '</ul>';
+    if (j.pages && j.pages.length) {
+      html += '<h4>📄 Pages (RRF)</h4><table><tr><th>page</th><th>rrf</th><th>branches</th></tr>' +
+        j.pages.map(p=>'<tr><td>'+p.page+'</td><td>'+p.rrf.toFixed(4)+'</td><td>'+
+        p.sources.join(', ')+'</td></tr>').join('') + '</table>';
+    }
+    html += '</div>';
+    out.innerHTML = html;
+  } catch (e) {
+    out.innerHTML = '<div class="card err">❌ Erreur réseau : ' + e + '</div>';
+  } finally {
+    btn.disabled = false;
   }
-  if (a.uncertainties) html += '<h4>Incertitudes</h4><ul>' +
-    a.uncertainties.map(u=>'<li class="warn">'+u+'</li>').join('') + '</ul>';
-  if (j.pages && j.pages.length) {
-    html += '<h4>Pages (RRF)</h4><table><tr><th>page</th><th>rrf</th><th>branches</th></tr>' +
-      j.pages.map(p=>'<tr><td>'+p.page+'</td><td>'+p.rrf.toFixed(4)+'</td><td>'+
-      p.sources.join(', ')+'</td></tr>').join('') + '</table>';
-  }
-  html += '</div>';
-  out.innerHTML = html;
 }
 
 document.getElementById('token').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+document.getElementById('q').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) ask();
+});
 </script>
 </body>
 </html>

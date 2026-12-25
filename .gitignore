@@ -26,3 +26,11 @@ backend/models/
 data/mcp/checkpoints.sqlite
 backend/data/mcp/checkpoints.sqlite
 backend/mlruns/
+# Logs & artefacts locaux
+*.log
+mlflow.db
+nul
+backend/nul
+backend/data_test/
+backend/data/test_*.png
+backend/data/mcp/*.sqlite*

@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     auth_users: str = ""
     doc_acl: str = "{}"
     security_log: str = "./data/logs/security.log"
+    traces_log: str = "./data/logs/traces.jsonl"
 
     @property
     def qdrant_abs_path(self) -> Path:
@@ -55,6 +56,11 @@ class Settings(BaseSettings):
     @property
     def security_log_abs(self) -> Path:
         p = Path(self.security_log)
+        return p if p.is_absolute() else BACKEND_DIR / p
+
+    @property
+    def traces_log_abs(self) -> Path:
+        p = Path(self.traces_log)
         return p if p.is_absolute() else BACKEND_DIR / p
 
 

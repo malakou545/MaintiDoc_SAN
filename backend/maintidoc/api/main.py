@@ -260,6 +260,33 @@ def me(identity: dict = Depends(get_identity)):
     return {'user': identity['user'], 'role': identity['role']}
 
 
+@app.get("/api/traces")
+def traces(trace_id: str = "", limit: int = 200,
+           identity: dict = Depends(get_identity)):
+    """Trajectoires de décision (audit LLMography) : events.jsonl groupés
+    par trace_id. Réservé admin/tech — contient les questions utilisateurs."""
+    if identity["role"] not in security.APPROVER_ROLES:
+        raise HTTPException(403, "Trajectoires réservées à admin/tech")
+    path = get_settings().traces_log_abs
+    events = []
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except Exception:
+        lines = []
+    for line in reversed(lines[-20000:]):
+        try:
+            ev = json.loads(line)
+        except Exception:
+            continue
+        if trace_id and ev.get("trace_id") != trace_id:
+            continue
+        events.append(ev)
+        if len(events) >= limit:
+            break
+    events.reverse()
+    return {"events": events}
+
+
 @app.get("/api/health")
 def health():
     return {"status": "ok"}

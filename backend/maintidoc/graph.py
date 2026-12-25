@@ -33,6 +33,7 @@ class AgentState(TypedDict, total=False):
     approval_id: str
     approved: bool
     thread_id: str
+    trace_id: str
     attempts: int
     search_query: str
     ticket_id: str
@@ -45,6 +46,13 @@ RETRY_MAX = 2  # nombre maximal de recherches (1 initiale + 1 retry)
 
 def _merge(a, b):
     return (a or '') + (b or '')
+
+
+def _tr(state: AgentState, event: str, **fields) -> None:
+    """Émet un événement de trajectoire si un trace_id est présent."""
+    tid = state.get('trace_id')
+    if tid:
+        security.trace(tid, event, user=state.get('user', '-'), **fields)
 
 
 def node_retrieve(state: AgentState) -> dict:
@@ -60,6 +68,9 @@ def node_retrieve(state: AgentState) -> dict:
         role=state.get('role', 'admin'),
     )
     image_hits = result['branches'].get('dense_image', [])
+    _tr(state, 'retrieval', attempt=attempts,
+        pages=len(result.get('pages', [])),
+        branches={k: len(v) for k, v in result.get('branches', {}).items()})
     return {'retrieval': result, 'image_hits': image_hits, 'attempts': attempts}
 
 
@@ -95,6 +106,11 @@ def node_generate(state: AgentState) -> dict:
                                  user_image_b64=state.get('user_image_b64'))
     wants_action = bool(re.search(r'ticket|intervention|remplacement|remplacer|créer|ouvrir',
                                   state['question'], re.I))
+    citations = parsed.get('citations_verified', [])
+    _tr(state, 'answer', status=parsed.get('status', 'answered'),
+        wants_action=wants_action,
+        citations_verified=sum(1 for c in citations if c.get('verified')),
+        uncertainties=len(parsed.get('uncertainties') or []))
     return {'answer': parsed, 'wants_action': wants_action,
             'status': parsed.get('status', 'answered')}
 
@@ -140,8 +156,11 @@ def node_approval_request(state: AgentState) -> dict:
                           for p in state['retrieval'].get('pages', [])],
             }, ensure_ascii=False)})
         m = re.search(r'APR-[0-9A-F]+', out)
-        return {'approval_id': m.group(0) if m else out}
+        aid = m.group(0) if m else out
+        _tr(state, 'approval_requested', approval_id=aid)
+        return {'approval_id': aid}
     except Exception as ex:
+        _tr(state, 'approval_error', error=str(ex)[:200])
         return {'approval_id': f'error: {ex}', 'approved': False}
 
 
@@ -167,6 +186,8 @@ def node_approval_decision(state: AgentState) -> dict:
                        'approver': approver})
         except Exception:
             pass
+    _tr(state, 'approval_decision', approval_id=aid,
+        approved=approved, approver=approver)
     return {'approved': approved}
 
 
@@ -176,6 +197,7 @@ def node_ticket(state: AgentState) -> dict:
     if state.get('role') == 'viewer':
         security.audit('ticket_denied_role', user=state.get('user', '-'),
                        detail=state.get('question', '')[:120])
+        _tr(state, 'ticket_denied', reason='role viewer')
         return {'ticket_id': 'error: role viewer ne peut pas créer de ticket',
                 'status': 'denied'}
     try:
@@ -191,8 +213,11 @@ def node_ticket(state: AgentState) -> dict:
             'page_refs': refs,
             'idempotency_key': idem})
         m = re.search(r'TCK-[0-9A-F]+', out)
-        return {'ticket_id': m.group(0) if m else out}
+        tid = m.group(0) if m else out
+        _tr(state, 'ticket_created', ticket_id=tid)
+        return {'ticket_id': tid}
     except Exception as ex:
+        _tr(state, 'ticket_error', error=str(ex)[:200])
         return {'ticket_id': f'error: {ex}'}
 
 
@@ -282,11 +307,18 @@ def run(question: str, visual_query: str | None = None,
     s'interrompt : retourne status='pending_approval' + thread_id à reprendre
     via resume(). Refuse les questions avec injection évidente."""
     global _graph
+    thread_id = uuid.uuid4().hex
+    security.trace(thread_id, 'query_received', user=user, role=role,
+                   question=question[:200],
+                   visual=bool(visual_query and visual_query != question),
+                   image=bool(image_b64), document=document or None)
     # Garde-fou injection sur la question avant tout traitement
     hits = security.detect_injection(question)
     if hits:
         security.audit('injection_blocked', user=user,
                        detail=f'{len(hits)} motif(s): {question[:120]}')
+        security.trace(thread_id, 'refused', user=user,
+                       reason='injection', patterns=len(hits))
         return {'status': 'refused',
                 'answer': {'status': 'refused',
                            'answer': 'Demande refusée : elle contient des instructions suspectes.',
@@ -296,7 +328,6 @@ def run(question: str, visual_query: str | None = None,
                 'attempts': 0}
     if _graph is None:
         _graph = build_graph()
-    thread_id = uuid.uuid4().hex
     cfg = {'configurable': {'thread_id': thread_id}}
     final = _graph.invoke({
         'question': question,
@@ -305,6 +336,7 @@ def run(question: str, visual_query: str | None = None,
         'role': role,
         'document': document or '',
         'user_image_b64': image_b64 or '',
+        'trace_id': thread_id,
     }, cfg)
     interrupts = final.get('__interrupt__') or []
     if interrupts:
@@ -312,10 +344,17 @@ def run(question: str, visual_query: str | None = None,
         aid = payload.get('approval_id', '') if isinstance(payload, dict) else ''
         if aid:
             _threads[aid] = thread_id
+        security.trace(thread_id, 'awaiting_approval', user=user,
+                       approval_id=aid)
         return {'status': 'pending_approval', 'thread_id': thread_id,
                 'approval_id': aid, 'interrupt': payload,
                 'answer': final.get('answer', {})}
-    return _serialize(final)
+    out = _serialize(final)
+    security.trace(thread_id, 'trace_end', user=user,
+                   status=out.get('status'),
+                   ticket_id=out.get('ticket_id'),
+                   approval_id=out.get('approval_id'))
+    return out
 
 
 def resume(approved: bool, thread_id: str | None = None,
@@ -333,6 +372,11 @@ def resume(approved: bool, thread_id: str | None = None,
         Command(resume={'approved': bool(approved), 'approver': approver}),
         {'configurable': {'thread_id': tid}})
     out = _serialize(final)
+    security.trace(tid, 'trace_end', user=approver,
+                   status=out.get('status'),
+                   ticket_id=out.get('ticket_id'),
+                   approval_id=out.get('approval_id'),
+                   approved=out.get('approved'))
     for aid, mapped in list(_threads.items()):
         if mapped == tid:
             del _threads[aid]

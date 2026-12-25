@@ -133,3 +133,31 @@ def audit(event: str, user: str = "-", detail: str = "") -> None:
             ensure_ascii=False))
     except Exception:
         pass  # l'audit ne doit jamais casser le service
+
+
+_trace_logger = None
+
+
+def trace(trace_id: str, event: str, user: str = "-", **fields) -> None:
+    """Trajectoire de décision (LLMography) : une ligne JSON par étape,
+    regroupées par trace_id (= thread_id du graphe). Ne bloque jamais."""
+    global _trace_logger
+    try:
+        if _trace_logger is None:
+            s = get_settings()
+            path = s.traces_log_abs
+            path.parent.mkdir(parents=True, exist_ok=True)
+            _trace_logger = logging.getLogger("maintidoc.traces")
+            _trace_logger.setLevel(logging.INFO)
+            _trace_logger.propagate = False
+            fh = logging.FileHandler(path, encoding="utf-8")
+            fh.setFormatter(logging.Formatter("%(message)s"))
+            _trace_logger.addHandler(fh)
+        from datetime import datetime, timezone
+        _trace_logger.info(json.dumps({
+            "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "trace_id": trace_id, "event": event, "user": user,
+            **{k: v for k, v in fields.items() if v is not None}},
+            ensure_ascii=False, default=str))
+    except Exception:
+        pass  # la trace ne doit jamais casser le service
